@@ -119,6 +119,8 @@ type Surface struct {
 	textFaulted      bool            // the fault that the kit's text editing isn't linked was recorded
 	sending          bool
 	deferred         []hotty.Event
+	// res is what Resources loads and has sent (resource.go).
+	res resources
 	// host is the in-process host the writer reaches (rt.HostOf), which
 	// Document offers its tree, nil for none.
 	host rt.Host
@@ -177,6 +179,7 @@ func (s *Surface) Attach(w io.Writer, caps hotty.Caps) {
 	// A compiled instance's keys are its platform's.
 	s.forgetInstances()
 	s.sheetSent, s.limits = nil, caps.Limits
+	s.res.attach()
 	// A new host holds no key sequence.
 	s.prefixed, s.prefixTaken = false, false
 }
