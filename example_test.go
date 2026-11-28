@@ -13,6 +13,7 @@ import (
 	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-surf"
 	"neuroplast.io/hotty-surf/surfkey"
+	"neuroplast.io/hotty-surf/surftui"
 	"neuroplast.io/hotty-surf/surfui"
 	"neuroplast.io/hotty-surf/surfui/button"
 	"neuroplast.io/hotty-surf/surfui/input"
@@ -538,4 +539,43 @@ func ExampleYield() {
 	// Output:
 	// a: ctrl+e=line-end
 	// b:
+}
+
+// A chat follows its newest message while the reader is at the end: the
+// view reveals the last message while it follows, and the message's View
+// says when the reader scrolls back, so new messages stop moving the log.
+func ExampleReveal() {
+	msgs, follow := []string{"hi", "hello", "how are", "you?"}, true
+	view := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		io.WriteString(w, `<div><div style="overflow-y:auto;max-height:2rem">`)
+		for i, m := range msgs {
+			id := fmt.Sprintf("msg-%d", i)
+			io.WriteString(w, "<p")
+			if i < len(msgs)-1 {
+				attrs(w, surf.On(ctx, id))
+			} else {
+				attrs(w, surf.On(ctx, id, surf.View(func(in bool) { follow = in })))
+				if follow {
+					surf.Reveal(ctx, id, surf.AlignEnd)
+				}
+			}
+			fmt.Fprintf(w, ">%s</p>", m)
+		}
+		_, err := io.WriteString(w, `</div></div>`)
+		return err
+	})
+	s := surf.New("chat", view, "")
+	screen := surftui.New(10, 2, func(e hotty.Event) { s.Event(e) })
+	s.Attach(screen, hotty.Caps{})
+	doc, _ := s.Document()
+	screen.Write([]byte(hotty.Doc(s.Name(), doc)))
+	s.Update() // the document's reveal goes in the next delta
+	msgs = append(msgs, "fine")
+	s.Update()
+	for _, l := range screen.Lines() {
+		fmt.Println(strings.TrimSpace(l))
+	}
+	// Output:
+	// you?
+	// fine
 }

@@ -119,6 +119,9 @@ type Surface struct {
 	textFaulted      bool            // the fault that the kit's text editing isn't linked was recorded
 	sending          bool
 	deferred         []hotty.Event
+	// inView are the elements with a View handler last told they are in
+	// view, by id; inViewSpare the map before it, reused.
+	inView, inViewSpare map[string]bool
 	// host is the in-process host the writer reaches (rt.HostOf), which
 	// Document offers its tree, nil for none.
 	host rt.Host

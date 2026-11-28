@@ -176,9 +176,7 @@ func (l *NavList) Keys(k string) bool {
 func (l *NavList) FocusList(ctx context.Context) {
 	id := l.ItemID(l.Current)
 	surf.Autofocus(ctx, id)
-	if f := rt.From(ctx); f != nil {
-		f.Reveal = id
-	}
+	surf.Reveal(ctx, id, surf.AlignNearest)
 	l.in = "list"
 }
 
@@ -202,9 +200,7 @@ func (l *NavList) track(ctx context.Context) string {
 	}
 	if l.focus != "" {
 		surf.Autofocus(ctx, l.ItemID(l.focus))
-		if f := rt.From(ctx); f != nil {
-			f.Reveal = l.ItemID(l.focus)
-		}
+		surf.Reveal(ctx, l.ItemID(l.focus), surf.AlignNearest)
 		l.focus, l.in = "", "list"
 	}
 	return ""
