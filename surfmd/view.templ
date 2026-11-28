@@ -1,0 +1,7 @@
+package surfmd
+
+templ markdown(p Props, class, body string) {
+	<div data-slot="markdown" class={ class } { p.Attrs... }>
+		@templ.Raw(body)
+	</div>
+}

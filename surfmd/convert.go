@@ -1,0 +1,330 @@
+package surfmd
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"io"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/a-h/templ"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
+	east "github.com/yuin/goldmark/extension/ast"
+	"github.com/yuin/goldmark/renderer/html"
+	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
+
+	"neuroplast.io/hotty-surf/surfui/code"
+	"neuroplast.io/hotty-surf/surfui/table"
+)
+
+// md parses GitHub Flavored Markdown: tables, strikethrough, task lists
+// and bare links.
+var md = sync.OnceValue(func() goldmark.Markdown {
+	return goldmark.New(goldmark.WithExtensions(extension.GFM))
+})
+
+// convert is src's blocks as markup. cells adds the classes surftui lays
+// lists, quotes and gaps out by.
+func convert(ctx context.Context, src []byte, cells bool) (string, error) {
+	doc := md().Parser().Parse(text.NewReader(src))
+	var b strings.Builder
+	c := &converter{ctx: ctx, src: src, cells: cells}
+	w := bufio.NewWriter(&b)
+	if err := c.blocks(w, doc); err != nil {
+		return "", err
+	}
+	if err := w.Flush(); err != nil {
+		return "", err
+	}
+	return b.String(), nil
+}
+
+type converter struct {
+	ctx   context.Context
+	src   []byte
+	cells bool
+}
+
+// esc writes text through goldmark's writer: backslash escapes and
+// entities resolved, then escaped for HTML.
+var esc = html.DefaultWriter
+
+func (c *converter) blocks(w util.BufWriter, parent ast.Node) error {
+	for n := parent.FirstChild(); n != nil; n = n.NextSibling() {
+		if err := c.block(w, n); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *converter) block(w util.BufWriter, n ast.Node) error {
+	switch n := n.(type) {
+	case *ast.Heading:
+		h := "h" + strconv.Itoa(min(max(n.Level, 1), 6))
+		w.WriteString("<" + h + ">")
+		c.inlines(w, n)
+		w.WriteString("</" + h + ">")
+	case *ast.Paragraph:
+		w.WriteString("<p>")
+		c.inlines(w, n)
+		w.WriteString("</p>")
+	case *ast.TextBlock:
+		c.inlines(w, n)
+	case *ast.ThematicBreak:
+		w.WriteString("<hr>")
+	case *ast.FencedCodeBlock:
+		return c.code(w, n, string(n.Language(c.src)))
+	case *ast.CodeBlock:
+		return c.code(w, n, "")
+	case *ast.Blockquote:
+		if c.cells {
+			w.WriteString(`<blockquote class="flex flex-col gap-4 pl-4 text-muted-foreground">`)
+		} else {
+			w.WriteString("<blockquote>")
+		}
+		if err := c.blocks(w, n); err != nil {
+			return err
+		}
+		w.WriteString("</blockquote>")
+	case *ast.List:
+		return c.list(w, n)
+	case *ast.ListItem:
+		w.WriteString("<li>")
+		if err := c.blocks(w, n); err != nil {
+			return err
+		}
+		w.WriteString("</li>")
+	case *ast.HTMLBlock:
+		c.html(w, n)
+	case *east.Table:
+		return c.table(w, n)
+	default:
+		return c.blocks(w, n)
+	}
+	return nil
+}
+
+// code is a code block, as surfui/code's Block shows one: highlighted as
+// the fence's language, plain where there is none or Chroma doesn't know
+// it.
+func (c *converter) code(w util.BufWriter, n ast.Node, lang string) error {
+	var src bytes.Buffer
+	lines := n.Lines()
+	for i := range lines.Len() {
+		seg := lines.At(i)
+		src.Write(seg.Value(c.src))
+	}
+	return code.Block(src.String(), lang, 0).Render(c.ctx, w)
+}
+
+func (c *converter) list(w util.BufWriter, n *ast.List) error {
+	tag, class := "ul", "list-disc pl-4"
+	if n.IsOrdered() {
+		tag, class = "ol", "list-decimal pl-4"
+	}
+	w.WriteString("<" + tag)
+	if n.IsOrdered() && n.Start != 1 {
+		w.WriteString(` start="` + strconv.Itoa(n.Start) + `"`)
+	}
+	if c.cells {
+		w.WriteString(` class="` + class + `"`)
+	}
+	w.WriteString(">")
+	if err := c.blocks(w, n); err != nil {
+		return err
+	}
+	w.WriteString("</" + tag + ">")
+	return nil
+}
+
+// html is a block of raw HTML, shown as the text it is, a line each.
+func (c *converter) html(w util.BufWriter, n *ast.HTMLBlock) {
+	w.WriteString("<p>")
+	lines := n.Lines()
+	for i := range lines.Len() {
+		if i > 0 {
+			w.WriteString("<br>")
+		}
+		seg := lines.At(i)
+		esc.RawWrite(w, bytes.TrimRight(seg.Value(c.src), "\r\n"))
+	}
+	if n.HasClosure() {
+		if lines.Len() > 0 {
+			w.WriteString("<br>")
+		}
+		esc.RawWrite(w, bytes.TrimRight(n.ClosureLine.Value(c.src), "\r\n"))
+	}
+	w.WriteString("</p>")
+}
+
+// table is a GFM table in surfui/table's markup: its head row, then its
+// body's rows.
+func (c *converter) table(w util.BufWriter, n *east.Table) error {
+	rows := templ.ComponentFunc(func(_ context.Context, out io.Writer) error {
+		bw := bufio.NewWriter(out)
+		body := false
+		for r := n.FirstChild(); r != nil; r = r.NextSibling() {
+			head := false
+			switch r.(type) {
+			case *east.TableHeader:
+				head = true
+				bw.WriteString("<thead>")
+			case *east.TableRow:
+				if !body {
+					body = true
+					bw.WriteString("<tbody>")
+				}
+			default:
+				continue
+			}
+			bw.WriteString("<tr>")
+			for cell := r.FirstChild(); cell != nil; cell = cell.NextSibling() {
+				tc, ok := cell.(*east.TableCell)
+				if !ok {
+					continue
+				}
+				tag := "td"
+				if head {
+					tag = "th"
+				}
+				bw.WriteString("<" + tag)
+				switch tc.Alignment {
+				case east.AlignCenter:
+					bw.WriteString(` style="text-align: center"`)
+				case east.AlignRight:
+					bw.WriteString(` style="text-align: right"`)
+				}
+				bw.WriteString(">")
+				c.inlines(bw, tc)
+				bw.WriteString("</" + tag + ">")
+			}
+			bw.WriteString("</tr>")
+			if head {
+				bw.WriteString("</thead>")
+			}
+		}
+		if body {
+			bw.WriteString("</tbody>")
+		}
+		return bw.Flush()
+	})
+	return table.View(table.Props{}).Render(templ.WithChildren(c.ctx, rows), w)
+}
+
+func (c *converter) inlines(w util.BufWriter, parent ast.Node) {
+	for n := parent.FirstChild(); n != nil; n = n.NextSibling() {
+		c.inline(w, n)
+	}
+}
+
+func (c *converter) inline(w util.BufWriter, n ast.Node) {
+	switch n := n.(type) {
+	case *ast.Text:
+		v := n.Segment.Value(c.src)
+		if n.IsRaw() {
+			esc.RawWrite(w, v)
+		} else {
+			esc.Write(w, v)
+		}
+		switch {
+		case n.HardLineBreak():
+			w.WriteString("<br>")
+		case n.SoftLineBreak():
+			w.WriteByte('\n')
+		}
+	case *ast.String:
+		if n.IsRaw() || n.IsCode() {
+			esc.RawWrite(w, n.Value)
+		} else {
+			esc.Write(w, n.Value)
+		}
+	case *ast.CodeSpan:
+		w.WriteString("<code>")
+		for t := n.FirstChild(); t != nil; t = t.NextSibling() {
+			var v []byte
+			switch t := t.(type) {
+			case *ast.Text:
+				v = t.Segment.Value(c.src)
+			case *ast.String:
+				v = t.Value
+			}
+			if bytes.HasSuffix(v, []byte("\n")) {
+				v = append(v[:len(v)-1:len(v)-1], ' ')
+			}
+			esc.RawWrite(w, v)
+		}
+		w.WriteString("</code>")
+	case *ast.Emphasis:
+		tag := "em"
+		if n.Level >= 2 {
+			tag = "strong"
+		}
+		w.WriteString("<" + tag + ">")
+		c.inlines(w, n)
+		w.WriteString("</" + tag + ">")
+	case *east.Strikethrough:
+		w.WriteString("<del>")
+		c.inlines(w, n)
+		w.WriteString("</del>")
+	case *ast.Link:
+		href, ok := safe(n.Destination)
+		if !ok {
+			c.inlines(w, n)
+			return
+		}
+		w.WriteString(`<a href="` + href + `">`)
+		c.inlines(w, n)
+		w.WriteString("</a>")
+	case *ast.AutoLink:
+		url := n.URL(c.src)
+		if n.AutoLinkType == ast.AutoLinkEmail && !bytes.HasPrefix(bytes.ToLower(url), []byte("mailto:")) {
+			url = append([]byte("mailto:"), url...)
+		}
+		href, ok := safe(url)
+		if ok {
+			w.WriteString(`<a href="` + href + `">`)
+		}
+		esc.RawWrite(w, n.Label(c.src))
+		if ok {
+			w.WriteString("</a>")
+		}
+	case *ast.Image:
+		c.inlines(w, n)
+	case *ast.RawHTML:
+		for i := range n.Segments.Len() {
+			seg := n.Segments.At(i)
+			esc.RawWrite(w, seg.Value(c.src))
+		}
+	case *east.TaskCheckBox:
+		if n.IsChecked {
+			w.WriteString("☑ ")
+		} else {
+			w.WriteString("☐ ")
+		}
+	default:
+		c.inlines(w, n)
+	}
+}
+
+// safe is url as an href, escaped for an attribute, when its scheme is
+// http, https or mailto: a link elsewhere, or relative to a document the
+// surface isn't, is shown as its text.
+func safe(url []byte) (string, bool) {
+	u := bytes.TrimSpace(url)
+	i := bytes.IndexByte(u, ':')
+	if i <= 0 {
+		return "", false
+	}
+	switch strings.ToLower(string(u[:i])) {
+	case "http", "https", "mailto":
+	default:
+		return "", false
+	}
+	return templ.EscapeString(string(util.URLEscape(u, true))), true
+}
