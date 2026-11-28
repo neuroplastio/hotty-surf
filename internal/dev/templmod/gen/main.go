@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	dir := filepath.Join("..", "..", "mods", "templ")
+	dir := filepath.Join("..", "..", "..", "mods", "templ")
 	patches, err := filepath.Glob(filepath.Join(dir, "*.patch"))
 	if err != nil || len(patches) != 1 {
 		log.Fatalf("gen: want one patch in %s, have %v (%v)", dir, patches, err)

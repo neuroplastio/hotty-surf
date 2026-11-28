@@ -53,7 +53,7 @@ gen:    ## fails when a generated file (templ's, msgp's) is not what its source 
 	if [ -n "$$out" ]; then echo "generating changed:"; echo "$$out"; exit 1; fi
 
 # The surfdev build (live reload's: register_dev.go, reload/dev.go,
-# run/dev.go, internal/devchild) is vetted, linted and tested too.
+# run/dev.go, internal/dev/child) is vetted, linted and tested too.
 vet:
 	$(GO) vet ./...
 	$(GO) vet -tags surfdev ./...

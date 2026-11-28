@@ -1,6 +1,6 @@
 // Command work makes the reloader's go.work for this repository, with
 // mods/templ applied, in the directory it is given, and prints its path:
-// the gate vets and lints internal/devchild's surftemplmod file with
+// the gate vets and lints internal/dev/child's surftemplmod file with
 // GOWORK set to it, since that file compiles only against the patched
 // templ.
 package main
