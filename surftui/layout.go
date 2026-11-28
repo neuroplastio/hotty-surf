@@ -297,11 +297,7 @@ func (l *layout) lookOf(n *html.Node, in look, st box) look {
 		// active one (a menu's, a list's), drawn in its place.
 		ad := l.activeItem()
 		if n == ad || n == l.c.focused && ad == nil {
-			if n.DataAtom == atom.Input && attr(n, "type") == "checkbox" && attr(n, "data-mode") == "tui" {
-				lk |= lBold
-			} else {
-				lk |= lReverse
-			}
+			lk |= lReverse
 		}
 	}
 	// Dim while disabled; the chosen tab among tabs drawn alike; a
@@ -1546,6 +1542,16 @@ func (l *layout) atom(n *html.Node, st box, in inh) piece {
 		case "menuitem", "menuitemcheckbox", "menuitemradio", "option", "tab":
 			return text(" " + label + " ")
 		}
+		if tokens(n, "class", "nav-item") {
+			// A navigation list's row (ui/navlist): a row of the list, as
+			// a menu's item is, not a button in brackets; the current one
+			// marked by a bar and bold, not a band (hotty-a2ui's lists).
+			if attr(n, "aria-current") == "true" {
+				p.look |= lBold
+				return text("│ " + label)
+			}
+			return text("  " + label)
+		}
 		hasPopup := false
 		switch attr(n, "aria-haspopup") {
 		case "", "false":
@@ -1562,10 +1568,21 @@ func (l *layout) atom(n *html.Node, st box, in inh) piece {
 		return text("[ " + label + " ]")
 	case n.DataAtom == atom.Input && typ == "checkbox":
 		if attr(n, "data-mode") == "tui" {
-			if l.field(n).checked {
-				return text("\U000f0c52") // mdi checkbox-outline
+			on := l.field(n).checked
+			if attr(n, "role") == "switch" {
+				// A switch, as a knob along its track: at the end, on;
+				// at the start and faint, off. ⎯ (U+23AF), not ─, which
+				// terminals draw as box drawing of their own.
+				if on {
+					return text("▬▬■")
+				}
+				p.look |= lMuted
+				return text("□⎯⎯")
 			}
-			return text("\U000f0131") // mdi checkbox-blank-outline
+			if on {
+				return text("[•]")
+			}
+			return text("[ ]")
 		}
 		if l.field(n).checked {
 			return text("[x]")
@@ -2092,6 +2109,11 @@ func btnPiece(n *html.Node, p piece, label string, hasPopup bool, text func(stri
 			}
 			p.chars = charsOf(innerPad + label + innerPad)
 			p.w = widthOf(p.chars) + 2
+		} else if attr(n, "data-mode") == "tui" {
+			// TUI markup: hotty-a2ui's button, the label on its grey
+			// fill (kitColours), no brackets.
+			p.chars = charsOf(pad + label + pad)
+			p.w = widthOf(p.chars)
 		} else {
 			p.outline = true
 			if iconOnly && (isXs || isSm) {

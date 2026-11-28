@@ -130,6 +130,10 @@ type Frame struct {
 	Reveal string
 	// Platform is the host's, for a render that shows keys.
 	Platform hotty.Platform
+	// Cells says the host draws the surface in character cells (an
+	// in-process Screen: surfapp's, run's, surftea's), so components
+	// render their TUI markup (surfui.ModeOf).
+	Cells bool
 	// surface is the *surf.Surface rendering, as any (rt can't import
 	// surf): Surface reads it, and Owner for the runtime itself.
 	surface any

@@ -284,6 +284,9 @@ func kitColours(n *html.Node, dark bool) (fg, bg Role) {
 		case "link":
 			return "primary", ""
 		case "outline":
+			if attr(n, "data-mode") == "tui" && cls("btn") {
+				return "secondary-foreground", "secondary"
+			}
 			if dark {
 				return "", "input/30"
 			}
@@ -317,8 +320,9 @@ func kitColours(n *html.Node, dark bool) (fg, bg Role) {
 			return "foreground", "input/30"
 		}
 		return "foreground", "background"
-	case tokens(n, "class", "nav-item") && attr(n, "aria-current") == "true",
-		selectedRow(n):
+	case tokens(n, "class", "nav-item") && attr(n, "aria-current") == "true":
+		return "accent-foreground", "" // its bar marks it (atom), not a band
+	case selectedRow(n):
 		return "accent-foreground", "selected"
 	case isTextField(n) || n.DataAtom == atom.Select || cls("select") && n.DataAtom == atom.Button:
 		if dark {

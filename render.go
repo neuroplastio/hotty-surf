@@ -109,6 +109,7 @@ func (s *Surface) paint() (f *rt.Frame, same bool, err error) {
 	s.n++
 	f = rt.NewFrame(s, s.platform, s.focused, s.memo, s.n, s.keyMark, &s.slots)
 	f.Editing = &s.editing
+	f.Cells = s.host != nil
 	if l := s.frame; l != nil {
 		// As much room as the last render took: a kept instance's
 		// registrations go in with no growing.

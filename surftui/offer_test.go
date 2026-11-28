@@ -252,6 +252,11 @@ type offering struct{ *onScreen }
 func (o offering) Wrapped(rt.Seal) io.Writer { return o.c }
 
 func newOnScreen(t testing.TB, name string, view templ.Component, css string, cols, rows int, offer bool) *onScreen {
+	// One markup on both sides: a surface on an in-process Screen (offer)
+	// renders its TUI markup by itself, one writing bytes its hotty markup.
+	// What is held here is the transport, so both render hotty's, as a
+	// plx block's program does.
+	view = surfui.InMode(surfui.ModeHotty, view)
 	o := &onScreen{s: surf.New(name, view, css)}
 	o.c = New(cols, rows, func(e hotty.Event) {
 		if err := o.s.Event(e); err != nil {

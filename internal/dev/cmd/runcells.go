@@ -2,6 +2,7 @@ package devcmd
 
 import (
 	"io"
+	"os"
 	"strings"
 
 	uv "github.com/charmbracelet/ultraviolet"
@@ -11,6 +12,7 @@ import (
 
 	"neuroplast.io/hotty-surf/internal/core/input"
 	"neuroplast.io/hotty-surf/internal/core/rt"
+	"neuroplast.io/hotty-surf/internal/core/termpaint"
 	"neuroplast.io/hotty-surf/internal/dev/wire"
 	"neuroplast.io/hotty-surf/surftui"
 )
@@ -33,10 +35,13 @@ type cellsView struct {
 	devStale     bool
 	mouse        *surftui.Screen
 	mouseButtons map[int]bool
+	// pal is the terminal's colours, as far as it has said them.
+	pal termpaint.Palette
 }
 
 func newCellsView(h *host, cols, rows int) *cellsView {
 	c := &cellsView{h: h, outs: make(chan []byte, 256), cols: cols, rows: rows}
+	c.pal.NoColor = os.Getenv("NO_COLOR") != ""
 	c.app = surftui.New(cols, rows, c.appEvent)
 	c.dev = surftui.New(cols, 1, func(e hotty.Event) {
 		if err := h.dev.Event(e); err != nil && h.devErr == nil {
@@ -101,6 +106,12 @@ func (c *cellsView) top() int { return c.rows - c.devRows }
 // runs.
 func (c *cellsView) input(ev hottyterm.Event) (quit bool) {
 	switch ev := ev.(type) {
+	case uv.ForegroundColorEvent:
+		c.pal.Fg = ev.Color
+	case uv.BackgroundColorEvent:
+		c.pal.Bg = ev.Color
+	case uv.DarkColorSchemeEvent, uv.LightColorSchemeEvent:
+		c.h.t.Send(ansi.RequestForegroundColor, ansi.RequestBackgroundColor)
 	case uv.KeyPressEvent:
 		k := hottyterm.KeyName(uv.Key(ev))
 		if k == "" {
@@ -172,26 +183,22 @@ func (c *cellsView) mouseRow(row int) int {
 	return row
 }
 
-// frame is both Screens' lines as one write: the app's, the report's over
-// its bottom rows, then the caret where a field has it.
+// frame is both Screens' cells as one write, in the terminal's colours
+// (termpaint): the app's, the report's over its bottom rows, then the
+// caret where a field has it.
 func (c *cellsView) frame() string {
 	var b strings.Builder
 	b.WriteString(ansi.HideCursor)
-	lines := c.app.Lines()
+	rows := c.app.Cells()
 	if c.devRows > 0 {
-		dev := c.dev.Lines()
+		dev := c.dev.Cells()
 		for i := range dev {
-			if j := c.top() + i; j >= 0 && j < len(lines) {
-				lines[j] = dev[i]
+			if j := c.top() + i; j >= 0 && j < len(rows) {
+				rows[j] = dev[i]
 			}
 		}
 	}
-	for i, l := range lines {
-		b.WriteString(ansi.CursorPosition(1, i+1))
-		b.WriteString(ansi.EraseLineRight)
-		b.WriteString(l)
-		b.WriteString(ansi.ResetStyle)
-	}
+	b.WriteString(c.pal.Frame(rows))
 	if col, row, ok := c.app.Cursor(); ok && (c.devRows == 0 || row < c.top()) {
 		b.WriteString(ansi.CursorPosition(col+1, row+1))
 		b.WriteString(ansi.ShowCursor)

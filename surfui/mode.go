@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 
+	"neuroplast.io/hotty-surf/internal/core/rt"
+
 	"github.com/a-h/templ"
 )
 
@@ -57,10 +59,18 @@ func WithMode(ctx context.Context, m Mode) context.Context {
 	return context.WithValue(ctx, modeCtxKey{}, m)
 }
 
-// ModeOf returns the rendering Mode on ctx, defaulting to ModeHotty.
+// ModeOf returns the rendering Mode on ctx: the one WithMode set, else
+// ModeTUI while a surface renders for a host that draws it in character
+// cells (surfapp, hotty-surf run and surftea on a terminal that is no
+// hotty host), else ModeHotty.
 func ModeOf(ctx context.Context) Mode {
-	m, _ := ctx.Value(modeCtxKey{}).(Mode)
-	return m
+	if m, ok := ctx.Value(modeCtxKey{}).(Mode); ok {
+		return m
+	}
+	if f := rt.From(ctx); f != nil && f.Cells {
+		return ModeTUI
+	}
+	return ModeHotty
 }
 
 // InMode wraps c so it renders under WithMode(ctx, m).

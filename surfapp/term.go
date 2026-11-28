@@ -145,11 +145,22 @@ func host(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan 
 // is no hotty host.
 func inCells(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan os.Signal) error {
 	c := newCellsHost(s, t.Size().Cols, t.Size().Rows)
+	c.pal.NoColor = os.Getenv("NO_COLOR") != ""
 	didPlace(s, t.Size().Cols, t.Size().Rows)
 	if err := t.Send(ansi.SetModeMouseButtonEvent, ansi.SetModeMouseExtSgr, ansi.SetModeBracketedPaste); err != nil {
 		return err
 	}
 	defer t.Send(ansi.ResetModeBracketedPaste, ansi.ResetModeMouseExtSgr, ansi.ResetModeMouseButtonEvent)
+	// The terminal's colours, to paint the cells in (termpaint): asked
+	// now, and again whenever its scheme turns dark or light (mode 2031).
+	askColours := func() error { return t.Send(ansi.RequestForegroundColor, ansi.RequestBackgroundColor) }
+	if err := t.Send("\x1b[?2031h"); err != nil {
+		return err
+	}
+	defer t.Send("\x1b[?2031l")
+	if err := askColours(); err != nil {
+		return err
+	}
 	if err := c.start(); err != nil {
 		return err
 	}
@@ -175,6 +186,14 @@ func inCells(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-ch
 				return nil
 			}
 			switch ev := ev.(type) {
+			case uv.ForegroundColorEvent:
+				c.pal.Fg = ev.Color
+			case uv.BackgroundColorEvent:
+				c.pal.Bg = ev.Color
+			case uv.DarkColorSchemeEvent, uv.LightColorSchemeEvent:
+				if err := askColours(); err != nil {
+					return err
+				}
 			case uv.KeyPressEvent:
 				k := hottyterm.KeyName(uv.Key(ev))
 				if k == "" {
