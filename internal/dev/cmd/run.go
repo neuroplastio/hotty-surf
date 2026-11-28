@@ -69,6 +69,12 @@ func Run(ctx context.Context, dir, sock string) error {
 			return err
 		}
 		defer t.Send(ansi.ResetModeBracketedPaste, ansi.ResetModeMouseExtSgr, ansi.ResetModeMouseButtonEvent)
+		// The terminal's colours, to paint the cells in (termpaint), and
+		// word when its scheme turns (mode 2031), to ask again.
+		if err := t.Send("\x1b[?2031h", ansi.RequestForegroundColor, ansi.RequestBackgroundColor); err != nil {
+			return err
+		}
+		defer t.Send("\x1b[?2031l")
 	}
 	return serve(ctx, t, native, dir, ln)
 }

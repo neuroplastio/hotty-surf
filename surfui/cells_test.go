@@ -46,12 +46,14 @@ func TestKeysCells(t *testing.T) {
 			if st.Gap != "" {
 				t.Skip(st.Gap)
 			}
-			lines := inCells(t, st, 80, 24, st.Keys)
+			// 60 rows: a surface on a Screen renders its TUI markup,
+			// whose boxed items take more rows than 24.
+			lines := inCells(t, st, 80, 60, st.Keys)
 			if text := strings.Join(lines, "\n"); !strings.Contains(text, st.Want) {
 				// An open list is drawn over what is under it, as a host
 				// draws it: the user closes it to read what it covers.
 				t.Logf("%s: %q not shown with the keys alone; read again after escape", st.ID, st.Want)
-				lines = inCells(t, st, 80, 24, append(st.Keys[:len(st.Keys):len(st.Keys)], "escape"))
+				lines = inCells(t, st, 80, 60, append(st.Keys[:len(st.Keys):len(st.Keys)], "escape"))
 			}
 			if text := strings.Join(lines, "\n"); !strings.Contains(text, st.Want) {
 				t.Errorf("after %v the lines don't show %q:\n%s", st.Keys, st.Want, text)

@@ -640,6 +640,7 @@ func (s *Surface) checkKept(ctx context.Context, f *rt.Frame, r *record, w insta
 	g := rt.NewFrame(s, f.Platform, s.focused, s.memo, s.n, s.keyMark+r.id+".", nil)
 	g.Focus, g.Reveal, g.Shadow = unset, unset, true
 	g.Editing = f.Editing
+	g.Cells = f.Cells
 	in := &rt.Instance{}
 	g.In = in
 	s.c.shadow, s.c.checked = true, r

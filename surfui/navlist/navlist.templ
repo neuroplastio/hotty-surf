@@ -259,7 +259,7 @@ templ (l *NavList) FilterInput(class string) {
 templ (l *NavList) List(class string) {
 	{{ l.track(ctx) }}
 	{{ groups := l.shownGroups() }}
-	<nav aria-label={ l.Label } class={ util.JoinClass("nav-list", class) }>
+	<nav aria-label={ l.Label } class={ util.JoinClass("nav-list flex flex-col", class) }>
 		for _, g := range groups {
 			if g.Name != "" {
 				<div class="nav-group text-muted-foreground px-2 pt-3 pb-1 text-xs font-medium">{ g.Name }</div>

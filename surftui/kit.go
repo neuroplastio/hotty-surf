@@ -70,7 +70,22 @@ func (b *box) kit(n *html.Node) {
 		}) != nil {
 		b.look |= lMuted
 	}
+	if fieldDescription(n) {
+		// A field's description, as the kit's .field p is: muted.
+		b.look |= lMuted
+	}
+	if n.DataAtom == atom.Legend && n.Parent != nil && n.Parent.DataAtom == atom.Fieldset {
+		// A field set's legend is its heading (.fieldset > legend).
+		b.look |= lBold
+	}
 	switch {
+	case inlineField(n):
+		// A label and a one-row control: on one row, the label as wide
+		// as its run's widest so that the controls start in one column,
+		// the description under the control (hotty-a2ui's fields).
+		b.display, b.column = dFlex, false
+		b.wrap = true
+		b.gapX = max(b.gapX, 1)
 	case tokens(n, "class", "field"):
 		// A column; a row by its data-orientation, its label growing.
 		b.display = dFlex
@@ -113,6 +128,18 @@ func (b *box) kit(n *html.Node) {
 			}
 		}
 	}
+	if p := n.Parent; p != nil && p.Type == html.ElementNode && inlineField(p) {
+		switch {
+		case n.DataAtom == atom.Label:
+			b.width = labelRun(p)
+		case inlineControl(n):
+			b.grow = true
+		case n.DataAtom == atom.P:
+			// A line of its own, from the controls' column.
+			b.width = 1 << 16
+			b.padL = max(b.padL, labelRun(p)+b.gapX+1)
+		}
+	}
 	if p := n.Parent; p != nil && p.Type == html.ElementNode {
 		switch {
 		case tokens(p, "class", "field") && horizontal(p) &&
@@ -122,6 +149,72 @@ func (b *box) kit(n *html.Node) {
 			b.grow = true
 		}
 	}
+}
+
+// inlineControl reports whether n is a control the TUI draws in one row
+// beside its label: a slider, a select, a one-line text input.
+func inlineControl(n *html.Node) bool {
+	if n.Type != html.ElementNode || attr(n, "data-mode") != "tui" && !has(n, "data-hotty-slider") {
+		return false
+	}
+	switch {
+	case has(n, "data-hotty-slider"), tokens(n, "class", "select"):
+		return true
+	case n.DataAtom == atom.Input:
+		switch strings.ToLower(attr(n, "type")) {
+		case "", "text", "search", "email", "url", "tel", "password", "number":
+			return true
+		}
+	}
+	return false
+}
+
+// inlineField reports whether n is a vertical .field of a label and a
+// one-row control (inlineControl), laid out as one row.
+func inlineField(n *html.Node) bool {
+	if n.Type != html.ElementNode || !tokens(n, "class", "field") || horizontal(n) {
+		return false
+	}
+	var lab, ctl bool
+	for k := n.FirstChild; k != nil; k = k.NextSibling {
+		switch {
+		case k.DataAtom == atom.Label:
+			lab = true
+		case inlineControl(k):
+			ctl = true
+		}
+	}
+	return lab && ctl
+}
+
+// labelRun is the columns of the widest label among f's sibling fields
+// laid out inline: their controls start in one column.
+func labelRun(f *html.Node) int {
+	w := 0
+	for k := f.Parent.FirstChild; k != nil; k = k.NextSibling {
+		if !inlineField(k) {
+			continue
+		}
+		for c := k.FirstChild; c != nil; c = c.NextSibling {
+			if c.DataAtom == atom.Label {
+				w = max(w, widthOf(charsOf(strings.TrimSpace(textOf(c)))))
+			}
+		}
+	}
+	return w
+}
+
+// fieldDescription reports whether n is a field's description: a p in a
+// .field, or in the section that holds a horizontal field's label.
+func fieldDescription(n *html.Node) bool {
+	if n.DataAtom != atom.P || n.Parent == nil {
+		return false
+	}
+	p := n.Parent
+	if tokens(p, "class", "field") {
+		return true
+	}
+	return p.DataAtom == atom.Section && p.Parent != nil && tokens(p.Parent, "class", "field")
 }
 
 // filtered is a Command's or a Combobox's item its filter hid
@@ -372,6 +465,10 @@ func (l *layout) slider(n *html.Node, x, y, w int, in inh) int {
 		return 1
 	}
 	label := strings.TrimSuffix(attr(thumbs[0], "aria-label"), ", start")
+	if visiblyLabelled(n, thumbs) {
+		// Its field's label names it already, above or beside it.
+		label = ""
+	}
 	value := attr(thumbs[0], "aria-valuenow")
 	if len(thumbs) > 1 {
 		value += "–" + attr(thumbs[1], "aria-valuenow")
@@ -383,8 +480,11 @@ func (l *layout) slider(n *html.Node, x, y, w int, in inh) int {
 		}
 		l.put(x+i, y, c.s, in.look, n)
 	}
-	start := x + labelWidth + 1
-	tw := min(17, max(1, w-labelWidth-2-widthOf(charsOf(value))))
+	start := x
+	if labelWidth > 0 {
+		start += labelWidth + 1
+	}
+	tw := min(24, max(1, x+w-start-1-widthOf(charsOf(value))))
 	lo := num(attr(thumbs[0], "aria-valuemin"), 0)
 	hi := num(attr(thumbs[len(thumbs)-1], "aria-valuemax"), 100)
 	pos := func(t *html.Node) int {
@@ -402,11 +502,11 @@ func (l *layout) slider(n *html.Node, x, y, w int, in inh) int {
 		if len(notches) > 0 && tw > 1 {
 			owner = notches[int(math.Round(float64(i)*float64(len(notches)-1)/float64(tw-1)))]
 		}
-		mark := "⎯"
+		mark, lk := "⎯", in.look|lMuted // the rest of the track, faint
 		if i >= a && i <= b {
-			mark = "━"
+			mark, lk = "━", in.look
 		}
-		l.put(start+i, y, mark, in.look, owner)
+		l.put(start+i, y, mark, lk, owner)
 	}
 	for _, t := range thumbs {
 		at := start + pos(t)
@@ -427,6 +527,32 @@ func (l *layout) slider(n *html.Node, x, y, w int, in inh) int {
 		l.put(start+tw+1+i, y, c.s, in.look, n)
 	}
 	return 1
+}
+
+// visiblyLabelled reports whether the slider n's field has a label for it
+// (for= the slider's id or a thumb's): then the slider draws no label of
+// its own, which would say it twice.
+func visiblyLabelled(n *html.Node, thumbs []*html.Node) bool {
+	f := closest(n, func(a *html.Node) bool { return tokens(a, "class", "field") })
+	if f == nil {
+		return false
+	}
+	ids := map[string]bool{}
+	if id := attr(n, "id"); id != "" {
+		ids[id] = true
+	}
+	for _, t := range thumbs {
+		if id := attr(t, "id"); id != "" {
+			ids[id] = true
+		}
+	}
+	found := false
+	walk(f, func(k *html.Node) {
+		if !found && k.DataAtom == atom.Label && ids[attr(k, "for")] {
+			found = true
+		}
+	})
+	return found
 }
 
 // barW is the widest a bar is drawn.
