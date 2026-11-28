@@ -236,3 +236,29 @@ func TestRefs(t *testing.T) {
 		}
 	}
 }
+
+// A document rendered with no host loads nothing: there is nowhere to send
+// it, and no Attach's ctx.
+func TestNoLoadsBeforeAttach(t *testing.T) {
+	ids := []string{"a"}
+	var loads atomic.Int32
+	s := New("t", imgs(&ids, ""), "")
+	s.Resources(func(ctx context.Context, id string) (Resource, error) {
+		loads.Add(1)
+		return Resource{ID: id, Type: "image/png", Bytes: []byte{1}}, nil
+	})
+	if _, err := s.Document(); err != nil {
+		t.Fatal(err)
+	}
+	settle(t, s)
+	if n := loads.Load(); n != 0 {
+		t.Fatalf("%d loads before Attach", n)
+	}
+	w := &resWriter{}
+	s.Attach(w, hotty.Caps{})
+	s.Document()
+	settle(t, s)
+	if w.sent() != "a" {
+		t.Fatalf("after Attach sent %q", w.sent())
+	}
+}

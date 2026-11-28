@@ -52,7 +52,7 @@ type Resource struct {
 // every other resource go on.
 //
 // A nil load stops loading: the resources named after that are the
-// program's to send.
+// program's to send. Nothing loads before Attach gives a writer.
 func (s *Surface) Resources(load func(ctx context.Context, id string) (Resource, error)) {
 	s.res.load = load
 }
@@ -150,7 +150,8 @@ func (s *Surface) wanted() {
 // failed less than retryAfter ago, or it can't be sent.
 func (s *Surface) need(id string) {
 	r := &s.res
-	if r.load == nil || r.sent[id] || r.loading[id] || r.over[id] || s.sheetID(id) {
+	// Before Attach there is nowhere to send a resource, and no ctx.
+	if r.load == nil || r.ctx == nil || s.out == nil || r.sent[id] || r.loading[id] || r.over[id] || s.sheetID(id) {
 		return
 	}
 	if at, ok := r.failed[id]; ok && time.Since(at) < retryAfter {
