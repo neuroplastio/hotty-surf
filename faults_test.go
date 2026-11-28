@@ -12,9 +12,9 @@ import (
 	"github.com/a-h/templ"
 	"neuroplast.io/hotty-go"
 
-	"neuroplast.io/hotty-surf/surftui"
 	"neuroplast.io/hotty-surf/internal/core/keydefault"
 	"neuroplast.io/hotty-surf/internal/core/rt"
+	"neuroplast.io/hotty-surf/surftui"
 )
 
 // faultRowProps is a compiled row's: a number it draws, ids it registers

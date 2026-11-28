@@ -12,8 +12,8 @@ import (
 
 	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-surf"
-	"neuroplast.io/hotty-surf/surftui"
 	"neuroplast.io/hotty-surf/surftest"
+	"neuroplast.io/hotty-surf/surftui"
 )
 
 // Clicks hears each click's count, and 1 for Enter; a row selects on a

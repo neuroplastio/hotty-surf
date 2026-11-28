@@ -53,7 +53,7 @@ gen:    ## fails when a generated file (templ's, msgp's) is not what its source 
 	if [ -n "$$out" ]; then echo "generating changed:"; echo "$$out"; exit 1; fi
 
 # The surfdev build (live reload's: register_dev.go, reload/dev.go,
-# run/dev.go, internal/devchild) is vetted, linted and tested too.
+# run/dev.go, internal/dev/child) is vetted, linted and tested too.
 vet:
 	$(GO) vet ./...
 	$(GO) vet -tags surfdev ./...
@@ -79,15 +79,17 @@ canary:   ## mods/ applied to each upstream's latest, and its tests (gov P-7; we
 TINYGO ?= $(CAP) mise x -- tinygo
 # A release wasm links no reload: the reload wire, its child and the
 # reloader stay behind surfdev, and the page's WebSocket with them.
+# WASM_APPS are built as a release ships an app.
+WASM_APPS = internal/wasmapp
 NO_RELOAD = internal/dev/wire internal/dev/child internal/dev/hook surfdev/reloader
-tinygo:   ## the examples build for js/wasm under TinyGo, and link no reload
+tinygo:   ## the apps build for js/wasm under TinyGo, and link no reload
 	@mkdir -p bin
-	@for e in tasks nav hello todo settings dashboard logs explorer; do $(TINYGO) build -no-debug -target wasm -o bin/$$e.wasm ./examples/$$e || exit 1; done
-	@for e in tasks nav hello todo settings dashboard logs explorer; do \
-		deps=$$(GOOS=js GOARCH=wasm $(GO_BARE) list -deps ./examples/$$e) || exit 1; \
+	@for e in $(WASM_APPS); do $(TINYGO) build -no-debug -target wasm -o bin/$$(basename $$e).wasm ./$$e || exit 1; done
+	@for e in $(WASM_APPS); do \
+		deps=$$(GOOS=js GOARCH=wasm $(GO_BARE) list -deps ./$$e) || exit 1; \
 		for p in $(NO_RELOAD); do \
 			if echo "$$deps" | grep -qx "neuroplast.io/hotty-surf/$$p"; then \
-				echo "examples/$$e: a release js build links $$p" >&2; exit 1; fi; \
+				echo "$$e: a release js build links $$p" >&2; exit 1; fi; \
 		done; \
 	done
 

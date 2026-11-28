@@ -20,10 +20,10 @@ import (
 	"github.com/a-h/templ/generator"
 	"github.com/fsnotify/fsnotify"
 
-	"neuroplast.io/hotty-surf/internal/dev/wire"
+	"neuroplast.io/hotty-surf/internal/dev/lint"
 	"neuroplast.io/hotty-surf/internal/dev/templgen"
 	"neuroplast.io/hotty-surf/internal/dev/templmod"
-	"neuroplast.io/hotty-surf/internal/dev/lint"
+	"neuroplast.io/hotty-surf/internal/dev/wire"
 )
 
 // The waits, which a test shortens.
@@ -100,7 +100,7 @@ type loop struct {
 	findings []Finding
 	// notices are the reloader's own lines in every report's Lint: mods/
 	// templ not carried.
-	notices  []Finding
+	notices []Finding
 	// buildEnv is the build's environment: env, and GOWORK naming the
 	// go.work that carries mods/templ when it is carried.
 	buildEnv []string

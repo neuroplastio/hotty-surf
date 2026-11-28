@@ -19,8 +19,8 @@ import (
 
 	"golang.org/x/net/websocket"
 
-	"neuroplast.io/hotty-surf/internal/dev/wire"
 	"neuroplast.io/hotty-surf/internal/dev/page"
+	"neuroplast.io/hotty-surf/internal/dev/wire"
 	"neuroplast.io/hotty-surf/surfdev/reloader"
 )
 

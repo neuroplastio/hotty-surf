@@ -925,41 +925,6 @@ func (c *Screen) labelled(lab *html.Node) *html.Node {
 	return ctl
 }
 
-// caretAt puts a text field's caret at the cell clicked.
-func (c *Screen) caretAt(n *html.Node, x, y int) {
-	l := c.layout()
-	r, ok := l.fields[n]
-	if !ok || !r.has(x, y) {
-		return
-	}
-	f := c.field(n)
-	chars := graphemesOf(f.ed.Value)
-	start, end, col := 0, len(chars), x-r.x
-	if n.DataAtom == atom.Textarea {
-		rows := f.ed.Wrap()
-		i := y - r.y + f.top
-		if i >= len(rows) {
-			f.ed.Select(len(chars), len(chars))
-			return
-		}
-		start, end = rows[i].Start, rows[i].End
-	} else {
-		col += f.off
-	}
-	p, w := start, 0
-	for ; p < end; p++ {
-		cw := widthOf(charsOf(chars[p]))
-		if f.ed.Password {
-			cw = 1
-		}
-		if w+cw > col {
-			break
-		}
-		w += cw
-	}
-	f.ed.Select(p, p)
-}
-
 // setField takes an a=field (SPEC §6.4). A change made against a rev the
 // user has moved past changes nothing, as a host's ESTALE.
 func (c *Screen) setField(m hotty.Message) error {

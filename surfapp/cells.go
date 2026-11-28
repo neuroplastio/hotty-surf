@@ -10,9 +10,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-surf"
-	"neuroplast.io/hotty-surf/surftui"
 	"neuroplast.io/hotty-surf/internal/core/rt"
 	"neuroplast.io/hotty-surf/internal/core/termpaint"
+	"neuroplast.io/hotty-surf/surftui"
 )
 
 // cellsHost is a surface on a surftui.Screen: the host inside the program.

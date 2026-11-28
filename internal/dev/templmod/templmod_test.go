@@ -18,7 +18,7 @@ func TestInStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(p) != patch {
-		t.Error("patch_gen.go isn't mods/templ's patch: go generate ./internal/templmod")
+		t.Error("patch_gen.go isn't mods/templ's patch: go generate ./internal/dev/templmod")
 	}
 }
 

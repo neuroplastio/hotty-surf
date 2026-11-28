@@ -127,9 +127,9 @@ type frame struct {
 	rows     bool // it read the Screen's height
 	animated bool // it drew time-varying content (indeterminate progress, pulsing skeleton)
 	ops      []lop
-	fields  []*html.Node
-	scrolls []scrollAt
-	deps    []depAt
+	fields   []*html.Node
+	scrolls  []scrollAt
+	deps     []depAt
 }
 
 // pass is what a pass's layouts share: the frames being recorded,

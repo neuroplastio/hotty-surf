@@ -3,8 +3,8 @@ package devcmd
 import (
 	"testing"
 
-	"neuroplast.io/hotty-surf/surftui"
 	"neuroplast.io/hotty-surf/internal/core/rt"
+	"neuroplast.io/hotty-surf/surftui"
 )
 
 // TestDevWriterIsSeenThrough: the report surface offers its Screen its

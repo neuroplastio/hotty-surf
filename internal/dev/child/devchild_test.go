@@ -18,9 +18,9 @@ import (
 	"neuroplast.io/hotty-go"
 
 	"neuroplast.io/hotty-surf"
+	"neuroplast.io/hotty-surf/internal/core/rt"
 	"neuroplast.io/hotty-surf/internal/dev/hook"
 	"neuroplast.io/hotty-surf/internal/dev/wire"
-	"neuroplast.io/hotty-surf/internal/core/rt"
 )
 
 // reloader is the reloader's end of a child's wire, scripted by a test:

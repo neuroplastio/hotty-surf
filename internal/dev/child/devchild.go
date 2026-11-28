@@ -23,9 +23,9 @@ import (
 	"github.com/tinylib/msgp/msgp"
 
 	"neuroplast.io/hotty-surf"
+	"neuroplast.io/hotty-surf/internal/core/rt"
 	"neuroplast.io/hotty-surf/internal/dev/hook"
 	"neuroplast.io/hotty-surf/internal/dev/wire"
-	"neuroplast.io/hotty-surf/internal/core/rt"
 )
 
 var (
