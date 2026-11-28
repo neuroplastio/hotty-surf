@@ -30,25 +30,42 @@ var md = sync.OnceValue(func() goldmark.Markdown {
 
 // convert is src's blocks as markup. cells adds the classes surftui lays
 // lists, quotes and gaps out by.
-func convert(ctx context.Context, src []byte, cells bool) (string, error) {
+// Outside the cells each image is a NUL in the markup, which goldmark
+// never writes (it makes one U+FFFD), and an entry of imgs: a View
+// resolves them on every render, by its Props.Image.
+func convert(ctx context.Context, src []byte, cells bool) (entry, error) {
+	// CommonMark makes NUL U+FFFD; done first, it never reaches code
+	// blocks either, so the NULs in the markup are the images'.
+	src = bytes.ReplaceAll(src, []byte{0}, []byte("\uFFFD"))
 	doc := md().Parser().Parse(text.NewReader(src))
 	var b strings.Builder
 	c := &converter{ctx: ctx, src: src, cells: cells}
 	w := bufio.NewWriter(&b)
 	if err := c.blocks(w, doc); err != nil {
-		return "", err
+		return entry{}, err
 	}
 	if err := w.Flush(); err != nil {
-		return "", err
+		return entry{}, err
 	}
-	return b.String(), nil
+	return entry{html: b.String(), imgs: c.imgs}, nil
 }
 
 type converter struct {
 	ctx   context.Context
 	src   []byte
 	cells bool
+	imgs  []mdImage
 }
+
+// entry is a source's markup, its images still to resolve.
+type entry struct {
+	html string
+	imgs []mdImage
+}
+
+// mdImage is an image of the source: its destination, alt text and
+// title as written.
+type mdImage struct{ dest, alt, title string }
 
 // esc writes text through goldmark's writer: backslash escapes and
 // entities resolved, then escaped for HTML.
@@ -295,7 +312,16 @@ func (c *converter) inline(w util.BufWriter, n ast.Node) {
 			w.WriteString("</a>")
 		}
 	case *ast.Image:
-		c.inlines(w, n)
+		if c.cells {
+			c.inlines(w, n)
+			break
+		}
+		var alt bytes.Buffer
+		aw := bufio.NewWriter(&alt)
+		c.altText(aw, n)
+		aw.Flush()
+		c.imgs = append(c.imgs, mdImage{dest: string(n.Destination), alt: alt.String(), title: string(n.Title)})
+		w.WriteByte(0)
 	case *ast.RawHTML:
 		for i := range n.Segments.Len() {
 			seg := n.Segments.At(i)
@@ -327,4 +353,81 @@ func safe(url []byte) (string, bool) {
 		return "", false
 	}
 	return templ.EscapeString(string(util.URLEscape(u, true))), true
+}
+
+// altText writes n's text, without markup: an image's alt.
+func (c *converter) altText(w util.BufWriter, n ast.Node) {
+	for k := n.FirstChild(); k != nil; k = k.NextSibling() {
+		switch k := k.(type) {
+		case *ast.Text:
+			w.Write(k.Segment.Value(c.src))
+			if k.SoftLineBreak() || k.HardLineBreak() {
+				w.WriteByte(' ')
+			}
+		case *ast.String:
+			w.Write(k.Value)
+		case *ast.CodeSpan:
+			c.altText(w, k)
+		default:
+			c.altText(w, k)
+		}
+	}
+}
+
+// resolve is e's markup with each image in place: an <img> where image
+// gives one, its alt text otherwise.
+func resolve(e entry, image func(dest string) (Image, bool)) string {
+	if len(e.imgs) == 0 {
+		return e.html
+	}
+	var b strings.Builder
+	parts := strings.Split(e.html, "\x00")
+	for i, part := range parts {
+		b.WriteString(part)
+		if i < len(e.imgs) {
+			writeImage(&b, e.imgs[i], image)
+		}
+	}
+	return b.String()
+}
+
+func writeImage(b *strings.Builder, m mdImage, image func(dest string) (Image, bool)) {
+	img, ok := Image{Src: m.dest}, true
+	if image != nil {
+		img, ok = image(m.dest)
+	}
+	src, safe := imageSrc(img.Src)
+	if !ok || !safe {
+		b.WriteString(templ.EscapeString(m.alt))
+		return
+	}
+	b.WriteString(`<img src="` + src + `" alt="` + templ.EscapeString(m.alt) + `"`)
+	if m.title != "" {
+		b.WriteString(` title="` + templ.EscapeString(m.title) + `"`)
+	}
+	if img.Width > 0 && img.Height > 0 {
+		b.WriteString(` width="` + strconv.Itoa(img.Width) + `" height="` + strconv.Itoa(img.Height) + `"`)
+	}
+	b.WriteString(">")
+}
+
+// imageSrc is src as an image's src, escaped for an attribute, when its
+// scheme is cid (a resource, SPEC §7.1), https or http (the host's
+// network policy decides, §7.2), or data with an image type.
+func imageSrc(src string) (string, bool) {
+	u := strings.TrimSpace(src)
+	i := strings.IndexByte(u, ':')
+	if i <= 0 {
+		return "", false
+	}
+	switch strings.ToLower(u[:i]) {
+	case "cid", "https", "http":
+	case "data":
+		if !strings.HasPrefix(strings.ToLower(u[i+1:]), "image/") {
+			return "", false
+		}
+	default:
+		return "", false
+	}
+	return templ.EscapeString(string(util.URLEscape([]byte(u), true))), true
 }

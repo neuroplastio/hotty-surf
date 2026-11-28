@@ -65,3 +65,7 @@
   border-radius: var(--radius-sm);
   background: var(--muted);
 }
+.surfmd img {
+  max-width: 100%;
+  height: auto;
+}

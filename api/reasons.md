@@ -500,6 +500,12 @@ Each is one of Basecoat's components that shows something and takes no keys of i
 - `surftest.Rig.HTML`: the host's document, for a golden file or a failure message.
 - `surftest.Rig.Value`: a field's value as the user sees it, which the host's document doesn't show (a value attribute is where the field starts): the L4 trial couldn't test its draft.
 - `surftest.Rig.Checked`: a check box's or a radio button's state as the user sees it, as Value; the L4 trial tested its todo's done state through a label's class instead.
+- `surftest.Rig.Resources`: the resources the surface sent, so an app's test checks an image went once and its document refers to it as cid:; the test host keeps its resources to itself.
+- `surftest.Resource`: one of them: its id, type, size and how many times it was sent.
+- `surftest.Resource.ID`: its id.
+- `surftest.Resource.Type`: its MIME type.
+- `surftest.Resource.Size`: its bytes' length, as last sent.
+- `surftest.Resource.Sent`: how many times it was sent: once per Attach is right.
 - `surftest.Lint`: every app keeps a lint test (TestLint), as the scaffold writes it.
 
 ## lint
@@ -569,6 +575,11 @@ Each is one of Basecoat's components that shows something and takes no keys of i
 - `surfmd.Props`: the component pattern's Props, Class and Attrs only. GFM is always on (agents write it) and soft breaks stay spaces (CommonMark's), so no toggle is asked for yet.
 - `surfmd.Props.Attrs`: as every component's: an id, a data attribute on the root.
 - `surfmd.Props.Class`: as every component's: padding, a width on the root.
+- `surfmd.Props.Image`: an app's own scheme (app:<sha256>) mapped to what loads it, usually a cid: that Surface.Resources loads; what the hook gives is checked against the same schemes as the default, so a hook can't put another kind of URL on an <img>.
+- `surfmd.Image`: what Props.Image gives: the src and, when known, the size that keeps the layout still while the bytes arrive.
+- `surfmd.Image.Src`: a cid:, https:, http: or data:image/ URL.
+- `surfmd.Image.Width`: its width in CSS pixels, 0 for unknown.
+- `surfmd.Image.Height`: its height in CSS pixels, 0 for unknown.
 - `surfmd.Register`: the pattern's Register: the stylesheet for the elements Markdown writes (headings, lists, quotes, inline code), which Tailwind's preflight leaves unstyled, registered on the app's Registry, with no init().
 
 ## Storybook component port (draft)
@@ -731,6 +742,11 @@ Each is one of Basecoat's components that shows something and takes no keys of i
 - `surf.Sheet.ID`: what the document links; a content hash, so a host never styles with an older sheet of the same name.
 - `surf.Sheet.CSS`: the bytes the surface sends; empty, the program sends them once for all its surfaces (plx's host already sends its theme this way).
 - `surf.Surface.Link`: only the surface knows when it hands out a document and on which writer, so only it can send the sheet once per Attach ahead of the first document that links it; New's css stays the app's own.
+- `surf.Surface.Resources`: an image an app keeps by hash in a database reaches the host as a resource (SPEC §7.1) sent once, not as a data: URI that costs a third more, rides every document and delta, and can push a message past limits.message so the whole surface is refused. Only the surface sees which cid: its documents name and on which writer, so it loads and sends each once per Attach; load runs off the driver, as a database round trip must, and its result goes through Do.
+- `surf.Resource`: what load gives: the id asked for, its MIME type and its bytes, as an a=res carries them.
+- `surf.Resource.ID`: the name documents refer to it by; a content hash, so changed bytes are a new resource.
+- `surf.Resource.Type`: its MIME type, which a host reads as a server's Content-Type.
+- `surf.Resource.Bytes`: its contents.
 - `ui.Sheet`: the kit's sheet with its hashed ID, so apps and hosts agree on the name without computing it.
 
 ## L6: the Screen's own redraw, for plx's tooltips
