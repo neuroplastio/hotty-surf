@@ -77,6 +77,7 @@ func (s *Surface) document() (string, error) {
 	s.unlabelled(t.root)
 	s.remember(t.root)
 	s.asked = f.Focus
+	s.needIn(doc)
 	if f.Focus != "" {
 		// The document isn't shown until the program sends it: the
 		// keyboard goes to the element at the next Update, which Pending
@@ -168,6 +169,7 @@ func (s *Surface) send() error {
 			d.ops = append(d.ops, hotty.OpReveal(f.Reveal, f.RevealAt))
 		}
 	}
+	s.needOps(d.ops)
 	var cmds []string
 	if len(d.ops) > 0 {
 		cmds = append(cmds, hotty.Delta(s.name, d.ops))
@@ -950,7 +952,7 @@ func (s *Surface) sendSheets() error {
 		if sh.CSS == "" || s.sheetSent[sh.ID] {
 			continue
 		}
-		if limit, n := s.overLimit(sh); limit != "" {
+		if limit, n := s.overLimit(len(sh.CSS)); sh.CSS != "" && limit != "" {
 			// Not sent: the document carries it. Marked all the same, so
 			// that the fault is recorded once per Attach.
 			s.fault(fmt.Sprintf("surf: the sheet %q (%d bytes) is past the host's limits.%s (%d): the document carries it", sh.ID, len(sh.CSS), limit, n))
@@ -972,18 +974,15 @@ func (s *Surface) sendSheets() error {
 	return nil
 }
 
-// overLimit names the host's limit a sheet with CSS is past, and the
-// limit: a resource is one message (SPEC §7.1, §13), within the quota.
+// overLimit names the host's limit a resource of size bytes is past, and
+// the limit: a resource is one message (SPEC §7.1, §13), within the quota.
 // limits.message counts the whole decoded message, the command's keys
-// with the CSS, so the sheet must leave resMargin under it.
-func (s *Surface) overLimit(sh Sheet) (string, int) {
-	if sh.CSS == "" {
-		return "", 0
-	}
-	if n := s.limits["message"]; n > 0 && len(sh.CSS)+resMargin > n {
+// with the bytes, so the resource must leave resMargin under it.
+func (s *Surface) overLimit(size int) (string, int) {
+	if n := s.limits["message"]; n > 0 && size+resMargin > n {
 		return "message", n
 	}
-	if n := s.limits["resources"]; n > 0 && len(sh.CSS) > n {
+	if n := s.limits["resources"]; n > 0 && size > n {
 		return "resources", n
 	}
 	return "", 0

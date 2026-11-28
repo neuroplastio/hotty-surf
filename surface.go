@@ -122,6 +122,8 @@ type Surface struct {
 	// inView are the elements with a View handler last told they are in
 	// view, by id; inViewSpare the map before it, reused.
 	inView, inViewSpare map[string]bool
+	// res is what Resources loads and has sent (resource.go).
+	res resources
 	// host is the in-process host the writer reaches (rt.HostOf), which
 	// Document offers its tree, nil for none.
 	host rt.Host
@@ -180,6 +182,7 @@ func (s *Surface) Attach(w io.Writer, caps hotty.Caps) {
 	// A compiled instance's keys are its platform's.
 	s.forgetInstances()
 	s.sheetSent, s.limits = nil, caps.Limits
+	s.res.attach()
 	// A new host holds no key sequence.
 	s.prefixed, s.prefixTaken = false, false
 }

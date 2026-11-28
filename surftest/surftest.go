@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 
 	"golang.org/x/net/html"
@@ -58,7 +59,7 @@ func Start(t testing.TB, s *surf.Surface, opts ...Option) *Rig {
 	// surface keeps its faults for the rig to read.
 	s.CheckCompiled(true)
 	rt.Peek.KeepFaults(s)
-	s.Attach(h, hottytest.DefaultCaps())
+	s.Attach(&resLog{w: h, r: r}, hottytest.DefaultCaps())
 	doc, err := s.Document()
 	if err != nil {
 		t.Fatal(err)
@@ -91,6 +92,9 @@ type Rig struct {
 	taken bool // whether the surface took a key in the last drain
 	// faulted are the faults the test has failed on, each said once.
 	faulted map[string]bool
+	// res are the resources the surface sent, in the order each was
+	// first sent.
+	res []Resource
 }
 
 func (r *Rig) send(cmd string) {
@@ -121,6 +125,18 @@ func (r *Rig) settle() {
 		if r.host.Buffered() > 0 {
 			r.drain()
 			busy = true
+		}
+		if !busy && rt.Peek.Loading(r.s) > 0 {
+			// A resource's load runs: its result wakes Pending.
+			select {
+			case <-r.s.Pending():
+				if err := r.s.Update(); err != nil {
+					r.t.Fatal(err)
+				}
+				busy = true
+			case <-time.After(10 * time.Second):
+				r.t.Fatal("surftest: a resource's load still runs after 10s")
+			}
 		}
 		if !busy {
 			break

@@ -50,6 +50,7 @@ func init() {
 	rt.Peek.Frame = func(s any) *rt.Frame { return s.(*Surface).frame }
 	rt.Peek.Scopes = func(s any) []*rt.KeyScope { return s.(*Surface).reached() }
 	rt.Peek.FieldTakes = func(s any, key string) bool { return s.(*Surface).fieldTakes(key) }
+	rt.Peek.Loading = func(s any) int { return int(s.(*Surface).res.running.Load()) }
 	rt.Peek.Faults = func(s any) []string {
 		x := s.(*Surface)
 		f := x.faults
@@ -409,7 +410,7 @@ func (s *Surface) documentNodes(root *html.Node) ([]*html.Node, error) {
 	nodes := make([]*html.Node, 0, len(s.sheets)+2)
 	for _, sh := range s.sheets {
 		var n *html.Node
-		if limit, _ := s.overLimit(sh); limit != "" {
+		if limit, _ := s.overLimit(len(sh.CSS)); sh.CSS != "" && limit != "" {
 			// No room for it as a resource: the document carries it.
 			if strings.Contains(strings.ToLower(sh.CSS), "</style") {
 				return nil, fmt.Errorf("surf: the sheet %q holds </style, which would end it early", sh.ID)

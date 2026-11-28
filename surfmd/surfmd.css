@@ -1,0 +1,71 @@
+.surfmd {
+  overflow-wrap: anywhere;
+}
+.surfmd > * + *,
+.surfmd blockquote > * + *,
+.surfmd li > * + * {
+  margin-top: 0.75em;
+}
+.surfmd h1 {
+  font-size: 1.25em;
+  font-weight: 600;
+}
+.surfmd h2 {
+  font-size: 1.125em;
+  font-weight: 600;
+}
+.surfmd h3,
+.surfmd h4,
+.surfmd h5,
+.surfmd h6 {
+  font-weight: 600;
+}
+.surfmd ul,
+.surfmd ol {
+  padding-left: 1.5em;
+}
+.surfmd ul {
+  list-style-type: disc;
+}
+.surfmd ol {
+  list-style-type: decimal;
+}
+.surfmd ol > li {
+  padding-left: 0.25em;
+}
+.surfmd li + li {
+  margin-top: 0.25em;
+}
+.surfmd blockquote {
+  padding-left: 1em;
+  color: var(--muted-foreground);
+  background: linear-gradient(var(--border), var(--border)) left / 2px 100% no-repeat;
+}
+.surfmd hr {
+  border: 0;
+  height: 1px;
+  background: var(--border);
+}
+.surfmd a {
+  text-decoration: underline;
+}
+.surfmd strong {
+  font-weight: 600;
+}
+.surfmd em {
+  font-style: italic;
+}
+.surfmd del {
+  text-decoration: line-through;
+}
+.surfmd :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 0 0.25em;
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+}
+.surfmd img {
+  max-width: 100%;
+  height: auto;
+}

@@ -85,4 +85,8 @@ var Peek struct {
 	// the same), and how many of them under surf.CUAKeys or
 	// surf.CocoaKeys around them, whose bindings the fill resolves again.
 	Fills func(s any) (filled, keyed int)
+	// Loading is how many of the surface's resource loads (surf's
+	// Surface.Resources) are under way, their results not yet taken by an
+	// Update. It may be called from any goroutine.
+	Loading func(s any) int
 }

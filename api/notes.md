@@ -2229,3 +2229,17 @@ following before it ever showed its end. View leaves out the event's
 The cells host reports view as a host does, after each draw whose layout
 or scroll changed.
 
+## Resources
+
+Surface.Resources loads what a document names, rather than taking bytes
+ahead of time: the surface alone knows which cid: ids its documents and
+deltas carry, and an app that keeps images in a database loads only what
+is shown. It reads the ids from what it sends (the document, the deltas'
+markup and attribute values), never from the whole tree each frame. A
+load runs on a goroutine and its result comes back through Do, so the
+document goes out first and the host shows the image late (SPEC §7.1); a
+failed load is tried again after three seconds while the document names
+the id. a=del for ids no document names any more is not done: several
+surfaces on one connection share its resources, and one surface can't
+tell that another stopped naming an id.
+
