@@ -114,6 +114,8 @@ type Screen struct {
 	revealAfter *html.Node
 	revealWhere string
 	boxScroll   map[*html.Node]int
+	// view is what view events last reported (view.go).
+	view viewing
 
 	// The events an act sends, sent once it is done (flush).
 	queue    []hotty.Event
@@ -388,6 +390,7 @@ func (c *Screen) drew(l *layout) {
 		return
 	}
 	c.show(c.paint(l, true), l)
+	c.report(l)
 }
 
 // snapshot is what Lines and Cells drew: the cells Lines draws from, and

@@ -95,6 +95,7 @@ func (c *Screen) loadBody(name string, body *html.Node) error {
 		// next pass hits the pointer again (rehit).
 		c.revealAfter, c.revealWhere = nil, ""
 		c.ids, c.lay = nil, nil
+		c.viewDocument()
 		return nil
 	}
 	c.name, c.body = name, body
@@ -103,6 +104,7 @@ func (c *Screen) loadBody(name string, body *html.Node) error {
 	c.hovered, c.tip = nil, nil // until the next pass hits the pointer on the new tree
 	c.scroll = 0
 	c.boxScroll = nil
+	c.viewDocument()
 	c.changed()
 	return nil
 }
@@ -208,6 +210,7 @@ func (c *Screen) settle() {
 	if c.reshaped || c.reIDed {
 		c.ids = nil
 	}
+	c.view.stale = true
 	if c.reshaped {
 		c.kept = nil
 		c.pruneHover()
