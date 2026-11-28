@@ -111,6 +111,11 @@ pkg neuroplast.io/hotty-surf/surfkey, func ReadlineKeys() Option
 pkg neuroplast.io/hotty-surf/surfkey, func Unbind(...string) Option
 pkg neuroplast.io/hotty-surf/surfkey, func Yield() Option
 pkg neuroplast.io/hotty-surf/surfkey, type Option = keybind.Option
+pkg neuroplast.io/hotty-surf/surfmd, func Register(*surfui.Registry)
+pkg neuroplast.io/hotty-surf/surfmd, func View(string, Props) templ.Component
+pkg neuroplast.io/hotty-surf/surfmd, type Props struct
+pkg neuroplast.io/hotty-surf/surfmd, type Props struct, Attrs templ.Attributes
+pkg neuroplast.io/hotty-surf/surfmd, type Props struct, Class string
 pkg neuroplast.io/hotty-surf/surftea, func New(*surf.Surface, *hottytea.Session) *Host
 pkg neuroplast.io/hotty-surf/surftea, method (*Host) Blur()
 pkg neuroplast.io/hotty-surf/surftea, method (*Host) Cells() string

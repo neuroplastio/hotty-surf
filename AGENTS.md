@@ -22,7 +22,7 @@ Its design is gov NEIO-15 as rewritten for v0.7 (`v0.7.0` is tagged; v0.6's
 - **Naming.** The project is `hotty-surf`, the CLI is `hotty-surf`
   (`cmd/hotty-surf`), and every public Go package carries the `surf` prefix
   (`surf`, `surfkey`, `surfui`, `surfapp`, `surftui`, `surfdev`, `surftest`,
-  `surftea`). Nothing is a bare `surf` binary.
+  `surftea`, `surfmd`). Nothing is a bare `surf` binary.
 - **Density is Compact by default.**
 - **No SPEC change comes from here.** Protocol limits are written as proposals
   for hotty's spec, never worked around in the framework.
@@ -62,6 +62,7 @@ Its design is gov NEIO-15 as rewritten for v0.7 (`v0.7.0` is tagged; v0.6's
   - `surfdev` and `surfdev/reloader`: live reload (child hook and parent reloader)
   - `surftest`: test rig (`Start`, `Rig`, `Lint`)
   - `surftea` *(separate module)*: Bubble Tea host adapter
+  - `surfmd` *(separate module)*: Markdown as kit-styled markup, on goldmark
 - **`internal/`** (3 domains):
   - `internal/core/{rt,input,keybind,keycap,keydefault,cssclass,highlight}`
   - `internal/dev/{cmd,lint,hook,wire,child,page,templgen,templmod,wasmcheck,streamdump}`

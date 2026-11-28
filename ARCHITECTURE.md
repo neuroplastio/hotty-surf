@@ -7,7 +7,7 @@ guides live in `docs/`, and API design rationale lives in `api/notes.md`.
 
 - **Public `surf*` packages**: `surf` (root), `surfkey`, `surfui` (`surfui/util`,
   42 `surfui/<component>` packages), `surfapp`, `surftui`, `surfdev`
-  (`surfdev/reloader`), `surftest`, and the `surftea` submodule.
+  (`surfdev/reloader`), `surftest`, and the `surftea` and `surfmd` submodules.
 - **`internal/core/`**: runtime internals shared by `surf`, `surfkey`, and
   `surfui` — `rt`, `input`, `keybind`, `keycap`, `keydefault`, `cssclass`,
   `highlight`.

@@ -26,9 +26,9 @@ IDLE      ?= $(if $(IDLE_CPUS),-p CPUWeight=idle -p AllowedCPUs=$(IDLE_CPUS))
 CAP       ?=
 
 # SUBMODULES are the modules of their own inside this repository, each with
-# a go.mod: surftea takes Bubble Tea, which the framework does not, and
-# internal/apitool the API lock's tools.
-SUBMODULES := surftea internal/apitool
+# a go.mod: surftea takes Bubble Tea and surfmd goldmark, which the
+# framework does not, and internal/apitool the API lock's tools.
+SUBMODULES := surftea surfmd internal/apitool
 
 .PHONY: check fmt tidy gen vet lint test canary tinygo browser api api-check api-frozen api-approve pack coverage oracle kit differential print-cap clean
 
@@ -105,7 +105,7 @@ tinygo:   ## the examples build for js/wasm under TinyGo, and link no reload
 #                      maintainer's approval only, named in the commit
 #   make pack          the review pack, an HTML page (PACK)
 APITOOL  = $(GO) -C internal/apitool run .
-API_DIRS = ../.. ../../surftea
+API_DIRS = ../.. ../../surftea ../../surfmd
 API_OK   = api/v0.7.txt
 PACK    ?= $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/hotty-surf/pack.html
 PACK_TITLE ?= hotty-surf API pack

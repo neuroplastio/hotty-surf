@@ -563,6 +563,14 @@ Each is one of Basecoat's components that shows something and takes no keys of i
 - `surftea.Host.Focused`: where the keyboard is: the user gives it to the surface with a click and takes it back with Tab past the last element or a click elsewhere, which the Host hears and the program doesn't. A program draws its own pane's focus, and routes its keys, from it.
 - `surftea.Host.Cursor`: a field edited in cells needs the terminal's caret, which only the program's tea.View sets. It is `*tea.Cursor`, as bubbles' textinput and textarea give theirs, in the screen's cells because the Host knows its rectangle.
 
+## surfmd (a module of its own)
+
+- `surfmd.View`: an agent's reply, a README, a plan, drawn as Markdown in the kit's look: a chat client re-renders a message on every streamed chunk, so it takes the text as it is so far and never faults on an open fence or a half-sent table. A module of its own so that an app without Markdown doesn't take goldmark; fenced code goes through ui/code's Block and tables through ui/table, so neither is drawn twice.
+- `surfmd.Props`: the component pattern's Props, Class and Attrs only. GFM is always on (agents write it) and soft breaks stay spaces (CommonMark's), so no toggle is asked for yet.
+- `surfmd.Props.Attrs`: as every component's: an id, a data attribute on the root.
+- `surfmd.Props.Class`: as every component's: padding, a width on the root.
+- `surfmd.Register`: the pattern's Register: the stylesheet for the elements Markdown writes (headings, lists, quotes, inline code), which Tailwind's preflight leaves unstyled, registered on the app's Registry, with no init().
+
 ## Storybook component port (draft)
 
 - `ui.ControlID`: A caller can associate its own label or focus request with a named control.

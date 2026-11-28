@@ -190,6 +190,7 @@ All public packages use the `surf` prefix:
 | `surfdev` | `neuroplast.io/hotty-surf/surfdev` | Live reload: app-side hook (`Keep`, `Placed`, `Serve`) and `surfdev/reloader` |
 | `surftest` | `neuroplast.io/hotty-surf/surftest` | Test rig (`Start`, `Rig`, `Lint`) against hotty-go's test host |
 | `surftea` | `neuroplast.io/hotty-surf/surftea` | Bubble Tea host adapter (separate Go module) |
+| `surfmd` | `neuroplast.io/hotty-surf/surfmd` | Markdown (GFM, goldmark) as kit-styled markup: `View`, `Props`, `Register` (separate Go module; see [`surfmd/examples/stream`](surfmd/examples/stream)) |
 
 ## Docs
 
