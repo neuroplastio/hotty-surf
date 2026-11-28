@@ -68,7 +68,10 @@ func host(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan 
 	s.Attach(commands{t}, t.Caps())
 	place := func() error {
 		z := t.Size()
-		if err := t.Send(hotty.Place(name, hotty.Placement{Cols: z.Cols, Rows: z.Rows, Press: hotty.On, Hover: hotty.On})); err != nil {
+		// At the top-left, not the cursor: Place leaves the cursor below the
+		// surface, on the last row, so placing again at a resize would put the
+		// surface's top there and show one row of it.
+		if err := t.Send(hotty.PlaceAt(name, 0, 0, hotty.Placement{Cols: z.Cols, Rows: z.Rows, Press: hotty.On, Hover: hotty.On})); err != nil {
 			return err
 		}
 		didPlace(s, z.Cols, z.Rows)

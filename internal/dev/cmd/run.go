@@ -336,7 +336,10 @@ func (h *host) placeApp() {
 	}
 	z := h.t.Size()
 	if h.c == nil { // else the Screen covers the terminal
-		h.t.Send(hotty.Place(name, hotty.Placement{Cols: z.Cols, Rows: z.Rows, Press: hotty.On, Hover: hotty.On}))
+		// At the top-left, not the cursor: Place leaves the cursor below the
+		// surface, on the last row, so placing again at a resize would put the
+		// surface's top there and show one row of it.
+		h.t.Send(hotty.PlaceAt(name, 0, 0, hotty.Placement{Cols: z.Cols, Rows: z.Rows, Press: hotty.On, Hover: hotty.On}))
 	}
 	if a != nil {
 		// The app hears its size, for the reloader's Instances.
