@@ -133,7 +133,9 @@ func (b *box) kit(n *html.Node) {
 		case n.DataAtom == atom.Label:
 			b.width = labelRun(p)
 		case inlineControl(n):
-			b.grow = true
+			// The control takes the row's room; a switch keeps its own
+			// width, so a click beside it misses it.
+			b.grow = attr(n, "role") != "switch"
 		case n.DataAtom == atom.P:
 			// A line of its own, from the controls' column.
 			b.width = 1 << 16
@@ -152,7 +154,7 @@ func (b *box) kit(n *html.Node) {
 }
 
 // inlineControl reports whether n is a control the TUI draws in one row
-// beside its label: a slider, a select, a one-line text input.
+// beside its label: a slider, a select, a one-line text input, a switch.
 func inlineControl(n *html.Node) bool {
 	if n.Type != html.ElementNode || attr(n, "data-mode") != "tui" && !has(n, "data-hotty-slider") {
 		return false
@@ -164,6 +166,8 @@ func inlineControl(n *html.Node) bool {
 		switch strings.ToLower(attr(n, "type")) {
 		case "", "text", "search", "email", "url", "tel", "password", "number":
 			return true
+		case "checkbox":
+			return attr(n, "role") == "switch"
 		}
 	}
 	return false

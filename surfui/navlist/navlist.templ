@@ -230,7 +230,11 @@ func roving(current bool) string {
 	return "-1"
 }
 
-func navItemClass(current bool) string {
+func navItemClass(ctx context.Context, current bool) string {
+	if current && surfui.ModeOf(ctx) != surfui.ModeHotty {
+		// In cells a bar marks the current row (surftui), not a band.
+		return "text-accent-foreground font-medium"
+	}
 	if current {
 		return "bg-accent text-accent-foreground font-medium"
 	}
@@ -279,7 +283,7 @@ templ (l *NavList) item(it Item) {
 		type="button"
 		tabindex={ roving(it.ID == l.Current) }
 		aria-current={ strconv.FormatBool(it.ID == l.Current) }
-		class={ util.JoinClass("nav-item flex w-full items-center rounded-md px-2 py-1 text-left text-sm", navItemClass(it.ID == l.Current)) }
+		class={ util.JoinClass("nav-item flex w-full items-center rounded-md px-2 py-1 text-left text-sm", navItemClass(ctx, it.ID == l.Current)) }
 		{ surf.On(ctx, l.ItemID(it.ID), surf.Click(func() { l.selectItem(it.ID) }), surf.Key(l.Keys, navItemKeys...), surf.Focus(func(in bool) {
 			if in {
 				l.in = "list"

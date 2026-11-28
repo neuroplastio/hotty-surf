@@ -1544,8 +1544,13 @@ func (l *layout) atom(n *html.Node, st box, in inh) piece {
 		}
 		if tokens(n, "class", "nav-item") {
 			// A navigation list's row (ui/navlist): a row of the list, as
-			// a menu's item is, not a button in brackets.
-			return text(" " + label + " ")
+			// a menu's item is, not a button in brackets; the current one
+			// marked by a bar and bold, not a band (hotty-a2ui's lists).
+			if attr(n, "aria-current") == "true" {
+				p.look |= lBold
+				return text("│ " + label)
+			}
+			return text("  " + label)
 		}
 		hasPopup := false
 		switch attr(n, "aria-haspopup") {
@@ -2104,6 +2109,11 @@ func btnPiece(n *html.Node, p piece, label string, hasPopup bool, text func(stri
 			}
 			p.chars = charsOf(innerPad + label + innerPad)
 			p.w = widthOf(p.chars) + 2
+		} else if attr(n, "data-mode") == "tui" {
+			// TUI markup: hotty-a2ui's button, the label on its grey
+			// fill (kitColours), no brackets.
+			p.chars = charsOf(pad + label + pad)
+			p.w = widthOf(p.chars)
 		} else {
 			p.outline = true
 			if iconOnly && (isXs || isSm) {
