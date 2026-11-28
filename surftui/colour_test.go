@@ -71,7 +71,7 @@ func TestCellsRoles(t *testing.T) {
 		{"text field, dark", `<div class="dark"><input class="input" value="abc"></div>`, "abc", "", "input/30"},
 		{"selected row", `<ul role="listbox"><li role="option" aria-selected="true">Picked</li><li role="option">Other</li></ul>`, "Picked", "accent-foreground", "selected"},
 		{"unselected row", `<ul role="listbox"><li role="option" aria-selected="true">Picked</li><li role="option">Other</li></ul>`, "Other", "", ""},
-		{"nav current", `<button class="nav-item" aria-current="true">Home</button>`, "Home", "accent-foreground", ""}, // its bar marks it, not a band
+		{"nav current", `<button class="nav-item" aria-current="true">Home</button>`, "Home", "primary", ""}, // its bar marks it, in the accent, not a band
 		{"selected tab", `<div class="tabs"><nav role="tablist"><button role="tab" aria-selected="true">One</button><button role="tab" aria-selected="false">Two</button></nav></div>`, "One", "foreground", "background"},
 		{"selected tab, dark", `<div class="dark"><div class="tabs"><nav role="tablist"><button role="tab" aria-selected="true">One</button></nav></div></div>`, "One", "foreground", "input/30"},
 		{"selected tab, line", `<div class="tabs"><nav role="tablist" data-variant="line"><button role="tab" aria-selected="true">One</button></nav></div>`, "One", "foreground", ""},

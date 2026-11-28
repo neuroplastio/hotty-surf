@@ -191,20 +191,26 @@ func inlineField(n *html.Node) bool {
 	return lab && ctl
 }
 
-// labelRun is the columns of the widest label among f's sibling fields
-// laid out inline: their controls start in one column.
+// labelRun is the columns of the widest label among the fields laid out
+// inline beside f: its siblings', or, for a field in a field set, those of
+// every field set beside it, so that a form's controls start in one column
+// from one set to the next.
 func labelRun(f *html.Node) int {
+	root := f.Parent
+	if (root.DataAtom == atom.Fieldset || tokens(root, "class", "fieldset")) && root.Parent != nil {
+		root = root.Parent
+	}
 	w := 0
-	for k := f.Parent.FirstChild; k != nil; k = k.NextSibling {
+	walk(root, func(k *html.Node) {
 		if !inlineField(k) {
-			continue
+			return
 		}
 		for c := k.FirstChild; c != nil; c = c.NextSibling {
 			if c.DataAtom == atom.Label {
 				w = max(w, widthOf(charsOf(strings.TrimSpace(textOf(c)))))
 			}
 		}
-	}
+	})
 	return w
 }
 
@@ -506,7 +512,7 @@ func (l *layout) slider(n *html.Node, x, y, w int, in inh) int {
 		if len(notches) > 0 && tw > 1 {
 			owner = notches[int(math.Round(float64(i)*float64(len(notches)-1)/float64(tw-1)))]
 		}
-		mark, lk := "⎯", in.look|lMuted // the rest of the track, faint
+		mark, lk := "⎯", in.look|lRule // the rest of the track, a rule
 		if i >= a && i <= b {
 			mark, lk = "━", in.look
 		}

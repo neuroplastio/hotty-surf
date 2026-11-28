@@ -1095,17 +1095,41 @@ func (l *layout) row(n *html.Node, st box, x, y, w int, in inh) (h, used int) {
 		}
 		return h, used
 	}
+	var bars []int // the columns of vertical separators, drawn a row tall
 	for i, it := range items {
 		var hh int
 		if it.n.Type == html.TextNode {
 			hh, _ = l.inline([]*html.Node{it.n}, n, cx, y, it.w, in, false)
 		} else {
 			hh, _ = l.node(it.n, cx, y, it.w, in)
+			if vBar(it.n, l.style(it.n)) {
+				bars = append(bars, i, cx)
+			}
 		}
 		h = max(h, hh)
 		cx += it.w + st.gapX + between[i]
 	}
+	for b := 0; b < len(bars) && l.cv != nil; b += 2 {
+		// A vertical separator in a row runs its height, as a stretched
+		// flex item's border does.
+		sep, bx := items[bars[b]].n, bars[b+1]
+		lk := l.lookOf(sep, in.look, l.style(sep)) | lRule
+		for j := 1; j < h; j++ {
+			l.draw(bx, y+j, "│", 1, lk, sep)
+		}
+		l.ext(sep, rect{bx, y, 1, h})
+	}
 	return h, used
+}
+
+// vBar reports whether n is a vertical separator: an empty element the
+// style makes one, or the kit's TUI separator, a span holding its bar.
+func vBar(n *html.Node, st box) bool {
+	if st.fx.sep == "vertical" && textOf(n) == "" {
+		return true
+	}
+	return attr(n, "data-slot") == "separator" && attr(n, "data-orientation") == "vertical" &&
+		strings.TrimSpace(textOf(n)) == "│"
 }
 
 // table lays out a table: its rows' cells in columns as wide as their

@@ -232,8 +232,9 @@ func roving(current bool) string {
 
 func navItemClass(ctx context.Context, current bool) string {
 	if current && surfui.ModeOf(ctx) != surfui.ModeHotty {
-		// In cells a bar marks the current row (surftui), not a band.
-		return "text-accent-foreground font-medium"
+		// In cells the Screen marks the current row with a bar in the
+		// accent, not a band: no colour classes of its own.
+		return "font-medium"
 	}
 	if current {
 		return "bg-accent text-accent-foreground font-medium"

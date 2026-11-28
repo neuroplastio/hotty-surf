@@ -321,7 +321,16 @@ func kitColours(n *html.Node, dark bool) (fg, bg Role) {
 		}
 		return "foreground", "background"
 	case tokens(n, "class", "nav-item") && attr(n, "aria-current") == "true":
-		return "accent-foreground", "" // its bar marks it (atom), not a band
+		return "primary", "" // its bar marks it (atom), in the accent, not a band
+	case has(n, "data-hotty-slider") && attr(n, "data-mode") == "tui":
+		// Its value, the track to the thumb, in the accent; the rest of
+		// the track is a rule (slider).
+		return "primary", ""
+	case n.DataAtom == atom.Input && attr(n, "role") == "switch" && attr(n, "data-mode") == "tui" && has(n, "checked"):
+		return "primary", "" // on: the accent (hotty-a2ui's ▬▬■)
+	case n.DataAtom == atom.Legend && n.Parent != nil && n.Parent.DataAtom == atom.Fieldset &&
+		closest(n, func(a *html.Node) bool { return attr(a, "data-mode") == "tui" }) != nil:
+		return "primary", "" // a TUI field set's heading
 	case selectedRow(n):
 		return "accent-foreground", "selected"
 	case isTextField(n) || n.DataAtom == atom.Select || cls("select") && n.DataAtom == atom.Button:
