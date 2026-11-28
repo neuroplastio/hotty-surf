@@ -1409,8 +1409,7 @@ The maintainer asked to port the spike's storybook and its reusable
 parts. NavList keeps its public shape, with its helper mechanics
 private. Controls and EventLog take Props. ui/code keeps View and Block
 apart, with code.Stylesheet. Tabs gained `TabsProps.Line`. NavList asks
-for its reveal in the same delta as its changes; a public reveal would
-be a pack of its own.
+for its reveal in the same delta as its changes, through surf.Reveal.
 
 ## A reload's Report on plx's wire
 
@@ -2217,3 +2216,16 @@ func (s *Surface) OnFault(fn func(fault string))
 | strip, a label | 117–123 µs | 13 µs | 47–51 µs |
 | box at a new size | 26–35 µs | 20–28 µs | 22–24 µs |
 | nothing changed | 1.56–1.75 ms | 48–52 µs | 0.62–1.24 ms |
+
+## Reveal and View
+
+surf.Reveal is sent with every frame that asks, where Autofocus is
+edge-triggered: a list that follows its newest line asks on each render
+while it follows. surf.View tells changes only, and an element starts out
+of view: the first report of a document comes before the delta that
+carries the document's reveal, so a list told "out" there would stop
+following before it ever showed its end. View leaves out the event's
+`end`, which is the root's; a chat's log scrolls in a box of its own.
+The cells host reports view as a host does, after each draw whose layout
+or scroll changed.
+

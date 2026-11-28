@@ -40,6 +40,12 @@ a user can't do without the name, or why a simpler shape won't do.
 - `surf.Secondary`: SPEC §9's context-menu gesture: a right click, a long press, or another platform gesture that opens the kit's context menu. The cell is where the menu opens, and the element's area for a menu placed by the element instead; both are hotty-go's types, as Platform's and Event's are.
 - `surf.Submit`: a form submitted (SPEC §9 `submit`): Enter in a text field, or its submit button. A text field keeps Enter, which the host turns into a commit and a submit, so without it no app could act on Enter in a field: the L4 trial's todo, "type and press Enter", had no way to.
 - `surf.Autofocus`: moving the keyboard after a frame (a dialog opens, a menu closes back to its trigger); edge-triggered, so a view can ask on every render.
+- `surf.Reveal`: bringing an element into view after a frame, SPEC §6.1's reveal: a chat or a log that follows its newest message, a list whose chosen row the keys moved off screen. Autofocus scrolls too but takes the keyboard from the composer, and a reversed column relies on a scroll origin neither SPEC nor a host defines. Sent with every frame that asks, not edge-triggered as Autofocus is, because following means revealing each new line.
+- `surf.Align`: where Reveal puts the element, SPEC's three (nearest, start, end) as a type, so no string goes unchecked.
+- `surf.AlignNearest`: as little as brings it into view; the zero value, a browser's default for a list.
+- `surf.AlignStart`: its top at the top: a section a table of contents jumps to.
+- `surf.AlignEnd`: its bottom at the bottom: a chat's newest message.
+- `surf.View`: hearing an element come into view and leave it, SPEC §9.5's view event per element: how a following list learns the reader scrolled back, so it stops jumping while they read, and what fetches a page as it comes into view. A Handler like Focus and Hover, on the element that asks; the event's other field, the root at its end, is left out (a chat's log is a box of its own, not the root).
 
 ## ui (Basecoat's components; the pattern on one component of each kind)
 

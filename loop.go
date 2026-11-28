@@ -84,6 +84,11 @@ func (s *Surface) document() (string, error) {
 		s.askDue = true
 		s.wake()
 	}
+	if f.Reveal != "" {
+		// A document has no ops: the next Update's frame asks again, and
+		// its delta carries the reveal.
+		s.wake()
+	}
 	return doc, nil
 }
 
@@ -157,7 +162,11 @@ func (s *Surface) send() error {
 	s.compact()
 	s.submits(f)
 	if f.Reveal != "" {
-		d.ops = append(d.ops, hotty.OpReveal(f.Reveal, hotty.RevealNearest))
+		if s.byID[f.Reveal] == nil {
+			s.fault("surf.Reveal: no element of the frame has the id " + strconv.Quote(f.Reveal))
+		} else {
+			d.ops = append(d.ops, hotty.OpReveal(f.Reveal, f.RevealAt))
+		}
 	}
 	var cmds []string
 	if len(d.ops) > 0 {
@@ -405,11 +414,47 @@ func (s *Surface) event(e hotty.Event) error {
 			t = ""
 		}
 		ran = s.hover(t)
+	case hotty.EventView:
+		ran = s.viewed(e.View)
 	}
 	if !ran {
 		return nil
 	}
 	return s.send()
+}
+
+// viewed tells each element with a View handler whether it is in view, when
+// that differs from what it was last told; one never told is out of view.
+func (s *Surface) viewed(v *hotty.View) bool {
+	if v == nil {
+		return false
+	}
+	was := s.inView
+	s.inView = s.inViewSpare
+	clear(s.inView)
+	if s.inView == nil {
+		s.inView = map[string]bool{}
+	}
+	var told []func(bool)
+	var ins []bool
+	for _, id := range s.frame.Order {
+		h := s.frame.Get(id)
+		if h == nil || h.View == nil {
+			continue
+		}
+		_, in := v.Areas[id]
+		if in {
+			s.inView[id] = true
+		}
+		if was[id] != in {
+			told, ins = append(told, h.View), append(ins, in)
+		}
+	}
+	s.inViewSpare = was
+	for i, fn := range told {
+		fn(ins[i])
+	}
+	return len(told) > 0
 }
 
 // secondary runs the Secondary handler of a secondary press's element.

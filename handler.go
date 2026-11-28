@@ -51,6 +51,8 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 			on = append(on, "drag")
 		case kindDrop:
 			on = append(on, "drop")
+		case kindView:
+			on = append(on, "view")
 		case kindSecondary:
 			if legacy {
 				on = append(on, "secondary")
@@ -131,6 +133,8 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 			e.Outside = h.fn.(func())
 		case kindHover:
 			e.Hover = h.fn.(func(bool))
+		case kindView:
+			e.View = h.fn.(func(bool))
 		case kindSubmit:
 			e.Submit = h.fn.(func())
 		case kindDrag:
@@ -157,7 +161,7 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 }
 
 // A Handler is one of an element's handlers, for [On]. Click, Clicks,
-// Input, Check, Key, Focus, Outside, Hover, Submit, Drag, Drop and
+// Input, Check, Key, Focus, Outside, Hover, View, Submit, Drag, Drop and
 // Secondary, AuxClick and RightButton make them.
 type Handler struct {
 	kind kind
@@ -184,6 +188,7 @@ const (
 	kindBind
 	kindAuxClick
 	kindRightButton
+	kindView
 )
 
 // handler is fn as a Handler of kind k, or no handler when absent (a nil
@@ -346,6 +351,68 @@ func Outside(fn func()) Handler {
 // needs no handler.
 func Hover(fn func(over bool)) Handler {
 	return handler(kindHover, fn, fn == nil)
+}
+
+// View calls fn with true when the element comes into view and false when
+// it leaves (SPEC §9.5): some of its border box shown, neither scrolled
+// away nor clipped by a box that holds it, nor hidden. It hears a scroll
+// once it comes to rest, the user's and Reveal's alike. An element starts
+// out of view: fn first hears true, once the host reports it in view, so
+// an element that a Reveal of the same frame brings into view hears no
+// false before it. A list that follows its newest line needs it: the end
+// of the list leaving view is the user scrolling back, and the list stops
+// following.
+func View(fn func(in bool)) Handler {
+	return handler(kindView, fn, fn == nil)
+}
+
+// Align is where Reveal puts the element in each box that scrolls.
+type Align uint8
+
+const (
+	// AlignNearest scrolls as little as brings the element into view, as
+	// a browser's scrollIntoView does with block "nearest".
+	AlignNearest Align = iota
+	// AlignStart puts the element's top at the top of each box.
+	AlignStart
+	// AlignEnd puts the element's bottom at the bottom of each box: how a
+	// list that follows its newest line shows that line.
+	AlignEnd
+)
+
+// Reveal asks the host to scroll the element id into view once this frame
+// is shown (SPEC §6.1, reveal): each box that holds it and scrolls, the
+// innermost first, as at says. It moves neither the keyboard nor anything
+// in the document. Unlike Autofocus it is sent with every frame that asks:
+// a list asks while it follows its newest line, and stops asking when the
+// user scrolls back (View). The last ask of a render is the one sent. id
+// "" is a fault, and so is an id no element of the frame has, and an at
+// that isn't one of the three.
+func Reveal(ctx context.Context, id string, at Align) {
+	if id == "" {
+		rt.Fault(ctx, `surf.Reveal: id "" (ask for an element to bring into view)`)
+		return
+	}
+	where, ok := alignWhere(at)
+	if !ok {
+		rt.Fault(ctx, "surf.Reveal: the id "+id+" asks for an Align that is none of AlignNearest, AlignStart and AlignEnd")
+		return
+	}
+	if f := rt.From(ctx); f != nil {
+		f.Reveal, f.RevealAt = id, where
+	}
+}
+
+func alignWhere(at Align) (string, bool) {
+	switch at {
+	case AlignNearest:
+		return hotty.RevealNearest, true
+	case AlignStart:
+		return hotty.RevealStart, true
+	case AlignEnd:
+		return hotty.RevealEnd, true
+	}
+	return "", false
 }
 
 // A DragEvent is where a drag is (SPEC §9.1), as Drag's and Drop's

@@ -224,6 +224,7 @@ type record struct {
 	modalOps  *rt.ModalOps
 	focus     string
 	reveal    string
+	revealAt  string
 	focusSet  bool
 	refocus   bool
 	revealSet bool
@@ -491,7 +492,7 @@ func (s *Surface) replay(ctx context.Context, f *rt.Frame, r *record, encl *rt.K
 		f.Refocus = true
 	}
 	if r.revealSet {
-		f.Reveal = r.reveal
+		f.Reveal, f.RevealAt = r.reveal, r.revealAt
 	}
 	for in := f.In; in != nil; in = in.Up {
 		in.Deps = append(in.Deps, r.in.Deps...)
@@ -582,7 +583,7 @@ func (s *Surface) renderInstance(ctx context.Context, f *rt.Frame, out io.Writer
 	}
 	r.focusSet, r.focus = f.Focus != unset, f.Focus
 	r.refocus = f.Refocus
-	r.revealSet, r.reveal = f.Reveal != unset, f.Reveal
+	r.revealSet, r.reveal, r.revealAt = f.Reveal != unset, f.Reveal, f.RevealAt
 	r.encl, r.enclSig = encl, s.scopeSig(encl)
 	r.scopeOff = len(saved.KeyScopes)
 
@@ -603,7 +604,7 @@ func (s *Surface) renderInstance(ctx context.Context, f *rt.Frame, out io.Writer
 		f.Refocus = saved.Refocus
 	}
 	if !r.revealSet {
-		f.Reveal = saved.Reveal
+		f.Reveal, f.RevealAt = saved.Reveal, saved.RevealAt
 	}
 	if err != nil {
 		return err

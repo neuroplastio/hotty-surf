@@ -48,6 +48,7 @@ type Handlers struct {
 	Focus   func(bool)
 	Outside func()
 	Hover   func(bool)
+	View    func(bool)
 	Submit  func()
 	// Drag and Drop are surf.Drag's and surf.Drop's, as any: the event's
 	// type is surf's (rt can't import surf). Secondary is surf.Secondary's.
@@ -126,8 +127,9 @@ type Frame struct {
 	// Refocus says Focus moves the keyboard though the frame before
 	// asked for it too (surf.Refocus).
 	Refocus bool
-	// Reveal names an element to scroll into view after this frame.
-	Reveal string
+	// Reveal names an element to scroll into view after this frame, and
+	// RevealAt where (hotty.RevealNearest, RevealStart or RevealEnd).
+	Reveal, RevealAt string
 	// Platform is the host's, for a render that shows keys.
 	Platform hotty.Platform
 	// Cells says the host draws the surface in character cells (an

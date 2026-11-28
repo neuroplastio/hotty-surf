@@ -164,3 +164,59 @@ func TestOnIDTheWireChangesIsAFault(t *testing.T) {
 		t.Errorf("a clean id: faults %q", s.faults)
 	}
 }
+
+// Reveal asks for an element of the frame, at one of the three places.
+func TestRevealFaults(t *testing.T) {
+	for _, c := range []struct {
+		name, want string
+		ask        func(ctx context.Context)
+	}{
+		{"no id", `surf.Reveal: id ""`, func(ctx context.Context) { Reveal(ctx, "", AlignEnd) }},
+		{"bad align", "an Align that is none of", func(ctx context.Context) { Reveal(ctx, "a", Align(9)) }},
+		{"no such element", `no element of the frame has the id "b"`, func(ctx context.Context) { Reveal(ctx, "b", AlignNearest) }},
+	} {
+		ask := false
+		s := attached(t, templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+			if ask {
+				c.ask(ctx)
+			}
+			fmt.Fprint(w, `<div><p id="a">a</p></div>`)
+			return nil
+		}))
+		ask = true
+		if err := s.Update(); err != nil {
+			t.Fatal(err)
+		}
+		if len(s.faults) == 0 || !strings.Contains(s.faults[0], c.want) {
+			t.Errorf("%s: faults %q, want %q", c.name, s.faults, c.want)
+		}
+	}
+}
+
+// View hears an element come into view and leave it: an element starts
+// out of view, so a report that it is out tells it nothing.
+func TestViewHearsChanges(t *testing.T) {
+	var heard []string
+	s := attached(t, templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		fmt.Fprintf(w, `<div><p%s>a</p><p%s>b</p></div>`,
+			attrsOf(On(ctx, "a", View(func(in bool) { heard = append(heard, fmt.Sprint("a ", in)) }))),
+			attrsOf(On(ctx, "b", View(func(in bool) { heard = append(heard, fmt.Sprint("b ", in)) }))))
+		return nil
+	}))
+	view := func(ids ...string) {
+		v := &hotty.View{Areas: map[string]hotty.Area{}}
+		for _, id := range ids {
+			v.Areas[id] = hotty.Area{W: 1, H: 1}
+		}
+		if err := s.Event(hotty.Event{Surface: "t", Kind: hotty.EventView, View: v}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	view("a")
+	view("a")
+	view("b")
+	view()
+	if got := strings.Join(heard, ", "); got != "a true, a false, b true, b false" {
+		t.Fatalf("heard %s", got)
+	}
+}

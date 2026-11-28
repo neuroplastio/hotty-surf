@@ -263,6 +263,16 @@ surface's hover events and `At` still name the innermost element.
   round them); where it changes a look or the layout, they are laid out
   again. `Dirty` says when what is drawn changed.
 
+## View
+
+The Screen reports `view` (SPEC §9.5) as a host does, after each draw
+(Lines, Cells) whose layout or scroll changed: every element with `view`
+in its `data-on` and an `id` whose box shares a cell with the screen and
+with each scrolling box that holds it, by its area as a click's, and
+`end` when the document is scrolled as far down as it goes. It sends
+none for a document with no such element, and one for a new document
+once it is drawn.
+
 ## Tab
 
 Tab and Shift+Tab go through the focusable elements in document order,
