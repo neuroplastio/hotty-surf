@@ -501,7 +501,12 @@ func (l *layout) slider(n *html.Node, x, y, w int, in inh) int {
 		if hi <= lo {
 			return 0
 		}
+		// Its point on the track, the first cell the lowest and the last
+		// the highest, as a press reads a cell (dragX).
 		return int(math.Round(math.Max(0, math.Min(1, (num(attr(t, "aria-valuenow"), lo)-lo)/(hi-lo))) * float64(tw-1)))
+	}
+	if l.tracks != nil {
+		l.tracks[n] = rect{start, y, tw, 1}
 	}
 	a, b := 0, pos(thumbs[len(thumbs)-1])
 	if len(thumbs) > 1 {

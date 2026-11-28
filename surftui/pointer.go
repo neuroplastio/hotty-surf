@@ -640,6 +640,7 @@ type dragging struct {
 	x, y   int
 	tx, ty int
 	hasT   bool
+	track  bool // a slider's track: its end cells are its ends (dragX)
 }
 
 // clickRun is the run of clicks a double click counts: on one element,
@@ -759,7 +760,13 @@ func (c *Screen) startDrag(hit *html.Node, col, row, mods int) {
 
 func (c *Screen) dragFrom(h *html.Node, col, row int) *dragging {
 	d := &dragging{from: attr(h, "id"), t: attr(h, "id"), c: col, r: row}
-	if r, ok := c.layout().boxes[h]; ok {
+	l := c.layout()
+	r, ok := l.tracks[h] // a slider: its track, not the row it grows to
+	d.track = ok
+	if !ok {
+		r, ok = l.boxes[h]
+	}
+	if ok {
 		d.box = rect{r.x, r.y - c.scroll, r.w, r.h}
 	}
 	d.sx, d.sy = stepsOf(h)
@@ -768,7 +775,7 @@ func (c *Screen) dragFrom(h *html.Node, col, row int) *dragging {
 
 func (c *Screen) beginDrag(d *dragging, mods, button int) {
 	g := hotty.Drag{Col: d.c, Row: d.r}
-	g.X, g.HasX = dragStep(d.c, d.box.x, d.box.w, d.sx)
+	g.X, g.HasX = d.dragX(d.c)
 	g.Y, g.HasY = dragStep(d.r, d.box.y, d.box.h, d.sy)
 	d.x, d.y = g.X, g.Y
 	c.drag = d
@@ -781,7 +788,7 @@ func (c *Screen) beginDrag(d *dragging, mods, button int) {
 func (c *Screen) dragTo(kind string, col, row, mods int) bool {
 	d := c.drag
 	g := hotty.Drag{Col: col, Row: row}
-	g.X, g.HasX = dragStep(col, d.box.x, d.box.w, d.sx)
+	g.X, g.HasX = d.dragX(col)
 	g.Y, g.HasY = dragStep(row, d.box.y, d.box.h, d.sy)
 	var t string
 	tn := closest(c.hitAt(col, row), func(n *html.Node) bool {
@@ -828,6 +835,18 @@ func stepsOf(n *html.Node) (x, y int) {
 // cells long, divided into count steps (SPEC §9.1): from the middle of
 // the pointer's cell, rounded half up, clamped to 0 and count. ok is
 // false with no steps.
+// dragX is the step across at col. On a slider's track, drawn with its
+// first cell the lowest value and its last the highest (slider), a cell
+// is its point on that line, so its end cells reach the ends; elsewhere
+// a cell is its middle (dragStep).
+func (d *dragging) dragX(col int) (int, bool) {
+	if !d.track || d.sx == 0 || d.box.w < 2 {
+		return dragStep(col, d.box.x, d.box.w, d.sx)
+	}
+	v := math.Round(float64(col-d.box.x) / float64(d.box.w-1) * float64(d.sx))
+	return int(max(0, min(v, float64(d.sx)))), true
+}
+
 func dragStep(p, at, size, count int) (int, bool) {
 	if count == 0 {
 		return 0, false

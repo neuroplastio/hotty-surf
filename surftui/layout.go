@@ -40,6 +40,7 @@ type layout struct {
 	cv        *canvas // nil while measuring
 	boxes     map[*html.Node]rect
 	fields    map[*html.Node]rect // each field's cells, its value's place
+	tracks    map[*html.Node]rect // each slider's track: where a drag on it is measured
 	scrolls   map[*html.Node]scrollBox
 	adjusted  bool
 	height    int
@@ -154,6 +155,7 @@ func (c *Screen) layOut() *layout {
 	}
 	l.boxes = make(map[*html.Node]rect, boxes)
 	l.fields, l.scrolls = map[*html.Node]rect{}, map[*html.Node]scrollBox{}
+	l.tracks = map[*html.Node]rect{}
 	if c.kept == nil {
 		c.kept = &kept{nodes: map[*html.Node]*nodeMemo{}}
 	}
