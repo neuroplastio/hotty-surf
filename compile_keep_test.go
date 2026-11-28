@@ -17,10 +17,10 @@ import (
 
 	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-surf"
-	"neuroplast.io/hotty-surf/surfkey"
-	"neuroplast.io/hotty-surf/surftui"
 	"neuroplast.io/hotty-surf/internal/core/rt"
+	"neuroplast.io/hotty-surf/surfkey"
 	"neuroplast.io/hotty-surf/surftest"
+	"neuroplast.io/hotty-surf/surftui"
 	"neuroplast.io/hotty-surf/surfui"
 	"neuroplast.io/hotty-surf/surfui/button"
 	"neuroplast.io/hotty-surf/surfui/listitem"

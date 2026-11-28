@@ -10,8 +10,8 @@ import (
 	"github.com/a-h/templ"
 	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-surf"
-	"neuroplast.io/hotty-surf/surftui"
 	"neuroplast.io/hotty-surf/surftest"
+	"neuroplast.io/hotty-surf/surftui"
 )
 
 // moveView renders two lists; the rows named in left are in the first.

@@ -35,13 +35,13 @@ import (
 	"neuroplast.io/hotty-go"
 
 	"neuroplast.io/hotty-surf"
-	"neuroplast.io/hotty-surf/surftui"
-	"neuroplast.io/hotty-surf/internal/dev/hook"
 	storybook "neuroplast.io/hotty-surf/internal/book/model"
-	"neuroplast.io/hotty-surf/internal/core/rt"
 	"neuroplast.io/hotty-surf/internal/book/stories"
-	"neuroplast.io/hotty-surf/surfdev"
+	"neuroplast.io/hotty-surf/internal/core/rt"
+	"neuroplast.io/hotty-surf/internal/dev/hook"
 	"neuroplast.io/hotty-surf/surfapp"
+	"neuroplast.io/hotty-surf/surfdev"
+	"neuroplast.io/hotty-surf/surftui"
 	"neuroplast.io/hotty-surf/surfui"
 	bookcode "neuroplast.io/hotty-surf/surfui/code"
 	"neuroplast.io/hotty-surf/surfui/eventlog"
@@ -84,15 +84,15 @@ type App struct {
 	// way between it and the elements round it; refocus asks the next
 	// render to give it back to the pane, and toList to give it to the
 	// list (Tab past the pane's last control).
-	inPane     bool
-	refocus    bool
-	toList     bool
-	startFocus bool
-	wantFocus  string
-	modalOpen  bool
-	gripStart  [2]int
-	gripOrigin [2]int
-	gripping   bool
+	inPane      bool
+	refocus     bool
+	toList      bool
+	startFocus  bool
+	wantFocus   string
+	modalOpen   bool
+	gripStart   [2]int
+	gripOrigin  [2]int
+	gripping    bool
 	caretTick   uint
 	cols        int
 	propSelects map[string]*uiselect.State

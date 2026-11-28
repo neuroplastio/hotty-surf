@@ -3,8 +3,8 @@ package surftea
 import (
 	"testing"
 
-	"neuroplast.io/hotty-surf/surftui"
 	"neuroplast.io/hotty-surf/internal/core/rt"
+	"neuroplast.io/hotty-surf/surftui"
 )
 
 // TestCellsOutIsSeenThrough: a surface in cells offers its Screen its tree

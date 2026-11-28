@@ -14,8 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	"neuroplast.io/hotty-surf/internal/dev/templgen"
 	"neuroplast.io/hotty-surf/internal/dev/lint"
+	"neuroplast.io/hotty-surf/internal/dev/templgen"
 )
 
 // The scaffold: an app on surf, run and ui, each file with APPNAME for

@@ -7,8 +7,8 @@ import (
 	"os"
 
 	"neuroplast.io/hotty-surf"
-	"neuroplast.io/hotty-surf/surfdev"
 	"neuroplast.io/hotty-surf/surfapp"
+	"neuroplast.io/hotty-surf/surfdev"
 )
 
 func main() {

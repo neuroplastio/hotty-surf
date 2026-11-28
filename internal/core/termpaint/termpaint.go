@@ -86,8 +86,8 @@ func (c paint) sgr(bg bool) string {
 	return ""
 }
 
-func idx(i uint8) paint      { return paint{kind: 1, index: i} }
-func tone(c [3]uint8) paint  { return paint{kind: 2, rgb: c} }
+func idx(i uint8) paint     { return paint{kind: 1, index: i} }
+func tone(c [3]uint8) paint { return paint{kind: 2, rgb: c} }
 func (p Palette) accent() uint8 {
 	if p.Dark() {
 		return 12 // bright blue, as --hotty-accent under a dark scheme

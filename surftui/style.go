@@ -50,28 +50,28 @@ const (
 
 // box is what the layout reads of an element.
 type box struct {
-	display   display
-	column    bool // a flex column (flex-col); a grid is one too
-	reverse   bool // flex-col-reverse, flex-row-reverse: its items the other way
-	gapX      int  // between a flex row's items, in cells
-	gapY      int  // between a column's items, in rows
-	padT      int
-	padR      int
-	padB      int
-	padL      int
-	framed    bool // TUI rounded border box (╭─╮ / │…│ / ╰─╯)
-	grow      bool // flex-1, grow: takes a flex row's room left
-	full      bool // w-full: a field or a button as wide as its line
-	pre       bool // white space kept
-	between   bool // justify-between
-	end       bool // justify-end
+	display     display
+	column      bool // a flex column (flex-col); a grid is one too
+	reverse     bool // flex-col-reverse, flex-row-reverse: its items the other way
+	gapX        int  // between a flex row's items, in cells
+	gapY        int  // between a column's items, in rows
+	padT        int
+	padR        int
+	padB        int
+	padL        int
+	framed      bool // TUI rounded border box (╭─╮ / │…│ / ╰─╯)
+	grow        bool // flex-1, grow: takes a flex row's room left
+	full        bool // w-full: a field or a button as wide as its line
+	pre         bool // white space kept
+	between     bool // justify-between
+	end         bool // justify-end
 	center      bool // justify-center
 	itemsCenter bool // items-center: vertically centre items in a flex row
-	wrap      bool // flex-wrap: a row's items go on to more lines
-	look      look // what the element adds to its text's look
-	list      string
-	scrollY   bool
-	maxHeight string
+	wrap        bool // flex-wrap: a row's items go on to more lines
+	look        look // what the element adds to its text's look
+	list        string
+	scrollY     bool
+	maxHeight   string
 	// The stand-ins (SUBSET.md): a width and a largest one, in cells (0
 	// for none); one line with … (truncate); not made narrower in a row
 	// (shrink-0); rows above and below (mt-*, mb-*); a height its column

@@ -10,8 +10,8 @@ import (
 
 	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-surf"
-	"neuroplast.io/hotty-surf/surftui"
 	"neuroplast.io/hotty-surf/surftest"
+	"neuroplast.io/hotty-surf/surftui"
 )
 
 // Focused follows the host's focus, Autofocus and Blur; Chars says what
