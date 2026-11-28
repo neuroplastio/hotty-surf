@@ -103,6 +103,7 @@ const (
 	oHeight               // a column's growing item, given its rows
 	oSub                  // a child's laid, done in turn
 	oRun                  // puts of one cell each along a row: w of cells from v
+	oTrack                // a slider's track, where a drag on it is measured
 )
 
 type lop struct {
@@ -407,6 +408,8 @@ func (l *layout) replay(r *laid, x, y int) {
 			l.cv.clips = l.cv.clips[:len(l.cv.clips)-1]
 		case oField:
 			l.fields[o.n] = rect{ox, oy, w, h}
+		case oTrack:
+			l.tracks[o.n] = rect{ox, oy, w, h}
 		case oScroll:
 			l.scrolls[o.n] = scrollBox{view: rect{ox, oy, w, h}, content: int(o.v)}
 		case oCaret:

@@ -506,6 +506,8 @@ func (l *layout) slider(n *html.Node, x, y, w int, in inh) int {
 		return int(math.Round(math.Max(0, math.Min(1, (num(attr(t, "aria-valuenow"), lo)-lo)/(hi-lo))) * float64(tw-1)))
 	}
 	if l.tracks != nil {
+		// Recorded too: a replay of the slider (laid) has its track.
+		l.rec(oTrack, n, start, y, tw, 1, 0)
 		l.tracks[n] = rect{start, y, tw, 1}
 	}
 	a, b := 0, pos(thumbs[len(thumbs)-1])
