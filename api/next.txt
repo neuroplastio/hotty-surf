@@ -14,6 +14,7 @@ pkg neuroplast.io/hotty-surf, func Compile[P comparable](func(P) templ.Component
 pkg neuroplast.io/hotty-surf, func Drag(func(DragEvent)) Handler
 pkg neuroplast.io/hotty-surf, func Drop(func(DragEvent)) Handler
 pkg neuroplast.io/hotty-surf, func Focus(func(bool)) Handler
+pkg neuroplast.io/hotty-surf, func Gesture(func(GestureEvent)) Handler
 pkg neuroplast.io/hotty-surf, func Hover(func(bool)) Handler
 pkg neuroplast.io/hotty-surf, func Input(func(string)) Handler
 pkg neuroplast.io/hotty-surf, func Key(func(string) bool, ...string) Handler
@@ -28,6 +29,7 @@ pkg neuroplast.io/hotty-surf, func RightButton() Handler
 pkg neuroplast.io/hotty-surf, func Secondary(func(hotty.Cell, hotty.Area)) Handler
 pkg neuroplast.io/hotty-surf, func Submit(func()) Handler
 pkg neuroplast.io/hotty-surf, func View(func(bool)) Handler
+pkg neuroplast.io/hotty-surf, func Wheel(func(WheelEvent)) Handler
 pkg neuroplast.io/hotty-surf, method (*Compiled) With(string, P) templ.Component
 pkg neuroplast.io/hotty-surf, method (*Surface) Attach(io.Writer, hotty.Caps)
 pkg neuroplast.io/hotty-surf, method (*Surface) Blur() (bool, error)
@@ -57,12 +59,21 @@ pkg neuroplast.io/hotty-surf, type Chars uint8
 pkg neuroplast.io/hotty-surf, type Compiled[P comparable] struct
 pkg neuroplast.io/hotty-surf, type DragEvent struct
 pkg neuroplast.io/hotty-surf, type DragEvent struct, Button int
+pkg neuroplast.io/hotty-surf, type DragEvent struct, Cut bool
 pkg neuroplast.io/hotty-surf, type DragEvent struct, End bool
+pkg neuroplast.io/hotty-surf, type DragEvent struct, Finger *int
 pkg neuroplast.io/hotty-surf, type DragEvent struct, ID string
 pkg neuroplast.io/hotty-surf, type DragEvent struct, Mods int
 pkg neuroplast.io/hotty-surf, type DragEvent struct, Over string
+pkg neuroplast.io/hotty-surf, type DragEvent struct, Pointer string
 pkg neuroplast.io/hotty-surf, type DragEvent struct, Start bool
 pkg neuroplast.io/hotty-surf, type DragEvent struct, embedded hotty.Drag
+pkg neuroplast.io/hotty-surf, type GestureEvent struct
+pkg neuroplast.io/hotty-surf, type GestureEvent struct, End bool
+pkg neuroplast.io/hotty-surf, type GestureEvent struct, Mods int
+pkg neuroplast.io/hotty-surf, type GestureEvent struct, Pointer string
+pkg neuroplast.io/hotty-surf, type GestureEvent struct, Start bool
+pkg neuroplast.io/hotty-surf, type GestureEvent struct, embedded hotty.Gesture
 pkg neuroplast.io/hotty-surf, type Handler struct
 pkg neuroplast.io/hotty-surf, type Resource struct
 pkg neuroplast.io/hotty-surf, type Resource struct, Bytes []byte
@@ -72,6 +83,9 @@ pkg neuroplast.io/hotty-surf, type Sheet struct
 pkg neuroplast.io/hotty-surf, type Sheet struct, CSS string
 pkg neuroplast.io/hotty-surf, type Sheet struct, ID string
 pkg neuroplast.io/hotty-surf, type Surface struct
+pkg neuroplast.io/hotty-surf, type WheelEvent struct
+pkg neuroplast.io/hotty-surf, type WheelEvent struct, Mods int
+pkg neuroplast.io/hotty-surf, type WheelEvent struct, embedded hotty.Wheel
 pkg neuroplast.io/hotty-surf/surfapp, func Run(context.Context, *surf.Surface) error
 pkg neuroplast.io/hotty-surf/surfdev, func Keep[T any, P interface{*T; msgp.Encodable; msgp.Decodable}](func() P, func(P))
 pkg neuroplast.io/hotty-surf/surfdev, func Placed(*surf.Surface, int, int)
@@ -383,6 +397,38 @@ pkg neuroplast.io/hotty-surf/surfui/buttongroup, type Props struct, Attrs templ.
 pkg neuroplast.io/hotty-surf/surfui/buttongroup, type Props struct, Class string
 pkg neuroplast.io/hotty-surf/surfui/buttongroup, type Props struct, Orientation Orientation
 pkg neuroplast.io/hotty-surf/surfui/buttongroup/story, func Register(*story.Registry)
+pkg neuroplast.io/hotty-surf/surfui/canvas, func Register(*surfui.Registry)
+pkg neuroplast.io/hotty-surf/surfui/canvas, func View(*State, Props) templ.Component
+pkg neuroplast.io/hotty-surf/surfui/canvas, method (*State) Camera() Camera
+pkg neuroplast.io/hotty-surf/surfui/canvas, method (*State) Home()
+pkg neuroplast.io/hotty-surf/surfui/canvas, method (*State) SetCamera(Camera)
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Camera struct
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Camera struct, X float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Camera struct, Y float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Camera struct, Zoom float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Button int
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Drop bool
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, End bool
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Finger int
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Mods int
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Pointer string
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Start bool
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, X float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Y float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, Class string
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, CutDrop time.Duration
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, Hand bool
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, ID string
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, MaxZoom float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, MinZoom float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, OnAuxClick func(surf.AuxEvent)
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, OnTool func(Drag)
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, RightButton bool
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, Sensitivity float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type State struct
+pkg neuroplast.io/hotty-surf/surfui/canvas/story, func Register(*story.Registry)
 pkg neuroplast.io/hotty-surf/surfui/card, func Hotty(Props) templ.Component
 pkg neuroplast.io/hotty-surf/surfui/card, func Register(*surfui.Registry)
 pkg neuroplast.io/hotty-surf/surfui/card, func TUI(Props) templ.Component

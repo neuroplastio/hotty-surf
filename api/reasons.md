@@ -826,3 +826,27 @@ The maintainer: an app chooses a field's copy, cut, paste, undo, redo and select
 - `surftest.Rig.AuxClick`: exercises an element's auxiliary-button subscription through the test host.
 - `surftest.Rig.ContextMenu`: exercises the context-menu gesture without tying it to a specific button.
 - `surftui.Screen.ReleaseButton`: identifies the released button so cells hosts can preserve an active gesture through a second button's release.
+
+## Fingers, gestures, the wheel and a canvas (hotty 0.10, the maintainer, 2026-11-29)
+
+The maintainer asked for "hotty-surf work for gestures and canvas component with decent defaults": the 0.10 protocol's kind of pointer, a drag per finger, two fingers' gestures and the wheel in pixels (SPEC §9, §9.1, §9.8, §9.9), and a canvas whose defaults are those the maintainer tried and liked on hotty-stress's whiteboard.
+
+- `surf.Gesture`: an element's two fingers, or a touchpad's pinch over it, beside Click and Drag, in the same shape; it writes `gesture` in data-on.
+- `surf.GestureEvent`: what Gesture's handler hears, Start to End.
+- `surf.GestureEvent.Start`, `surf.GestureEvent.End`: as DragEvent's, so a view keeps the view it had at the start and drops it at the end.
+- `surf.GestureEvent.Mods`: the modifier keys at its start, carried on each call, as hotty-go's gesture events carry them only on gesturestart.
+- `surf.GestureEvent.Pointer`: a touchscreen's fingers (1:1) and a touchpad's pinch (by a sensitivity) want different gains; carried from the start on each call.
+- `surf.GestureEvent.Gesture` (embedded `hotty.Gesture`): the centre's cell and step and the whole transform since the start, as hotty-go reads them, as DragEvent embeds hotty.Drag.
+- `surf.Wheel`: an element that takes the wheel in pixels (a canvas, a map), beside the other handlers; it writes `wheel` in data-on.
+- `surf.WheelEvent`: what Wheel's handler hears.
+- `surf.WheelEvent.Mods`: Ctrl with a touchpad's scroll is a browser's pinch, and Shift a wheel across.
+- `surf.WheelEvent.Wheel` (embedded `hotty.Wheel`): the pixels, the pointer's cell and step, and Precise, as hotty-go reads them.
+- `surf.DragEvent.Finger`: a drag per finger (SPEC §9.1): two fingers on one element (a whiteboard's two strokes, a mixer's two faders) are two drags, which a handler tells apart by it; `*int` as hotty-go's `Event.Finger`, nil for the mouse's and a pen's.
+- `surf.DragEvent.Pointer`: the kind that began the drag, carried on each call: a pen draws where a finger may pan.
+- `surf.DragEvent.Cut`: an End the host cut short (a gesture took the finger over), which a whiteboard drops, from one the user let go of.
+- `canvas.View`, `canvas.Register`: a view that pans and zooms over the app's drawing, its children, as one SVG transform; its defaults built in.
+- `canvas.Props`: its settings, each zero a default: `ID`, `Class`; `Sensitivity` (2) for a touchpad's scroll and pinch, which are slow at 1:1; `MinZoom` and `MaxZoom` (0.1, 8); `Hand`, a hand tool, the left button and a finger panning; `RightButton`, the right button to the tool (a whiteboard's eraser) rather than a context menu; `CutDrop` (400ms), how soon a stroke a pinch cut short is dropped; `OnTool`, the tool's drags; `OnAuxClick`, back and forward clicked (undo, redo), which the canvas's own On would otherwise swallow.
+- `canvas.Drag`: the tool's drag in the drawing's units, so an app draws with no camera arithmetic: `Start`, `End`, `Drop` (the stroke a pinch cut short), `Finger` (an int, -1 for the mouse's and a pen's, so it keys a map of strokes in progress with no nil check), `Pointer`, `Button`, `Mods`, `X`, `Y`.
+- `canvas.Camera`: the view as values (`X`, `Y`, `Zoom`), for a zoom label and for an app that keeps its view.
+- `canvas.State`, `State.Camera`, `State.SetCamera`, `State.Home`: the view and the drags under way kept across renders, the kit's State shape; Home is the `0` key's and a toolbar's button's.
+- `canvas/story.Register`: the scribble pad, the canvas's story.

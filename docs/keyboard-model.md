@@ -36,6 +36,7 @@ component values and applies the changes its callbacks report.
 | Breadcrumb | A step with a click handler or `href` is a link: Enter or Space activates it. Other steps have no keys of their own. |
 | Button | Enter or Space activates an enabled button; submit buttons also submit their form. |
 | Button group | None of its own; its children have their own keys (`surfui/buttongroup`). |
+| Canvas | Pressed, it has the keyboard: 0 goes home, + or = and - zoom about its centre, and the arrows pan. A KeyScope around it takes any of them first. |
 | Card | None of its own; its children have their own keys. |
 | Chart | None of its own. |
 | Checkbox | Space toggles it; Enter submits its form when it belongs to one. |

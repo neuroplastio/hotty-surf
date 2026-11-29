@@ -180,11 +180,11 @@ All public packages use the `surf` prefix:
 
 | Package | Import Path | Role |
 | --- | --- | --- |
-| `surf` | `neuroplast.io/hotty-surf` | Core `Surface`, DOM diffing, `On`, `Handler` constructors, `Sheet`, `Compile`, focus/platform |
+| `surf` | `neuroplast.io/hotty-surf` | Core `Surface`, DOM diffing, `On`, `Handler` constructors (`Drag`, `Gesture`, `Wheel`, …), `Sheet`, `Compile`, focus/platform |
 | `surfkey` | `neuroplast.io/hotty-surf/surfkey` | Keymap options and platform editing presets for `surf.Bind` (`CUAKeys`, `CocoaKeys`, `ReadlineKeys`, `Action`, `Group`, …) |
 | `surfui` | `neuroplast.io/hotty-surf/surfui` | UI foundation (`Variant`, `Size`, `Registry`, `Mode`, `KeyScope`, `KeyMap`, `SupportsKitty`) |
 | `surfui/util` | `neuroplast.io/hotty-surf/surfui/util` | Component-authoring helpers (`MergeAttrs`, `Popup`, `Group`, `Scope*`, `KittyImageSequence`) |
-| `surfui/<comp>` | `neuroplast.io/hotty-surf/surfui/<comp>` | 42 self-contained UI components (each with `Register`, `Props`, `View`, and `story`) |
+| `surfui/<comp>` | `neuroplast.io/hotty-surf/surfui/<comp>` | 43 self-contained UI components (each with `Register`, `Props`, `View`, and `story`) |
 | `surfapp` | `neuroplast.io/hotty-surf/surfapp` | Standalone terminal / `js/wasm` runner (`surfapp.Run`) |
 | `surftui` | `neuroplast.io/hotty-surf/surftui` | Character-cell fallback renderer (`surftui.New`, `Screen`, `Cell`, `Attr`, `Role`) |
 | `surfdev` | `neuroplast.io/hotty-surf/surfdev` | Live reload: app-side hook (`Keep`, `Placed`, `Serve`) and `surfdev/reloader` |
@@ -197,6 +197,7 @@ All public packages use the `surf` prefix:
 - [ARCHITECTURE.md](ARCHITECTURE.md) — runtime internals, diffing, `surftui`, and live reload
 - [docs/keyboard-model.md](docs/keyboard-model.md) — component keyboard defaults, `surf.Bind`/`surfkey`, and `surfui.KeyScope`
 - [docs/compiled.md](docs/compiled.md) — compiled components (`surf.Compile`) for large lists
+- [docs/pointers.md](docs/pointers.md) — drags by finger, `surf.Gesture`, `surf.Wheel`, and the `surfui/canvas` pan and zoom view
 - [docs/coverage.md](docs/coverage.md) — Basecoat component coverage table
 - [surftui/SUBSET.md](surftui/SUBSET.md) — HTML/CSS subset drawn by `surftui.Screen`
 
