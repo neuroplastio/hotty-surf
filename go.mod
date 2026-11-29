@@ -38,3 +38,12 @@ require (
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/tools v0.52.0 // indirect
 )
+
+// hotty 0.10 builds against hotty-go's hotty-0.10 worktree until v0.10.0 is
+// tagged; the release requires v0.10.0 and drops these.
+replace (
+	neuroplast.io/hotty-go => /home/toly/code/neuroplastio/hotty-go/hotty-0.10
+	neuroplast.io/hotty-go/hottyedit => /home/toly/code/neuroplastio/hotty-go/hotty-0.10/hottyedit
+	neuroplast.io/hotty-go/hottyterm => /home/toly/code/neuroplastio/hotty-go/hotty-0.10/hottyterm
+	neuroplast.io/hotty-go/hottytest => /home/toly/code/neuroplastio/hotty-go/hotty-0.10/hottytest
+)
