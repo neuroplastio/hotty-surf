@@ -305,7 +305,8 @@ func (s *Surface) event(e hotty.Event) error {
 	}
 	if modal != "" && s.modalApplies(s.frame, modal, e.Target) && !inside {
 		switch e.Kind {
-		case hotty.EventClick, hotty.EventInput, hotty.EventChange, hotty.EventSubmit, hotty.EventPress, hotty.EventContextMenu, hotty.EventAuxClick, hotty.EventDragStart:
+		case hotty.EventClick, hotty.EventInput, hotty.EventChange, hotty.EventSubmit, hotty.EventPress, hotty.EventContextMenu, hotty.EventAuxClick, hotty.EventDragStart,
+			hotty.EventGestureStart, hotty.EventWheel:
 			return nil
 		case hotty.EventFocus:
 			s.modalFocus = "first"
@@ -383,6 +384,23 @@ func (s *Surface) event(e hotty.Event) error {
 		}
 	case hotty.EventDragStart, hotty.EventDrag, hotty.EventDragEnd:
 		ran = s.dragged(e)
+	case hotty.EventGestureStart, hotty.EventGesture, hotty.EventGestureEnd:
+		ran = s.gestured(e)
+	case hotty.EventWheel:
+		if h := on.Get(e.Target); h != nil && e.Wheel != nil {
+			if fn, ok := h.Wheel.(func(WheelEvent)); ok {
+				fn(WheelEvent{Mods: e.Mods, Wheel: *e.Wheel})
+				ran = true
+			}
+		}
+	case hotty.EventCaps:
+		// The cell's size is a render's (rt.Frame.CellCSS): a canvas sizes
+		// its steps in pixels by it.
+		if e.Changed != nil {
+			if cell := hotty.Merge(hotty.Caps{CellCSS: s.cell}, *e.Changed).CellCSS; cell != s.cell {
+				s.cell, ran = cell, true
+			}
+		}
 	case hotty.EventFocus:
 		// A focus ends a key sequence (SPEC §10.5), the host's or the
 		// program's own.
@@ -439,14 +457,19 @@ func (s *Surface) viewed(v *hotty.View) bool {
 	}
 	var told []func(bool)
 	var ins []bool
+	var sized []func(hotty.Area) bool
+	var areas []hotty.Area
 	for _, id := range s.frame.Order {
 		h := s.frame.Get(id)
 		if h == nil || h.View == nil {
 			continue
 		}
-		_, in := v.Areas[id]
+		a, in := v.Areas[id]
 		if in {
 			s.inView[id] = true
+			if h.Area != nil {
+				sized, areas = append(sized, h.Area), append(areas, a)
+			}
 		}
 		if was[id] != in {
 			told, ins = append(told, h.View), append(ins, in)
@@ -456,7 +479,11 @@ func (s *Surface) viewed(v *hotty.View) bool {
 	for i, fn := range told {
 		fn(ins[i])
 	}
-	return len(told) > 0
+	ran := len(told) > 0
+	for i, fn := range sized {
+		ran = fn(areas[i]) || ran
+	}
+	return ran
 }
 
 // secondary runs the Secondary handler of a secondary press's element.
@@ -474,14 +501,16 @@ func (s *Surface) secondary(e hotty.Event) bool {
 }
 
 // dragged takes a drag's event (SPEC §9.1): the dragged element's Drag
-// hears each one, and at the End, the Drop of the element it is over. The
-// element gets the class dragging at the drag's first move, and loses it
-// at the End; the render after either is parsed again, so number puts it
-// on or leaves it off (the same HTML is otherwise the same tree).
+// hears each one, and at the End, the Drop of the element it is over. Each
+// finger's drag is one of its own, beside the mouse's or a pen's, paired
+// by the finger the host numbers it with. The element gets the class
+// dragging at the drag's first move, and loses it at the End; the render
+// after either is parsed again, so number puts it on or leaves it off (the
+// same HTML is otherwise the same tree).
 func (s *Surface) dragged(e hotty.Event) bool {
 	on := s.frame
 	ran := false
-	d := DragEvent{Over: e.Target, Mods: e.Mods}
+	d := DragEvent{Over: e.Target, Mods: e.Mods, Finger: e.Finger, Cut: e.Cut}
 	// An active modal confines the pointer as it does the keyboard: a drag
 	// of an element behind it (one that began before it opened) ends
 	// without a word and isn't lifted (no dragging class), and a Drop
@@ -493,43 +522,112 @@ func (s *Surface) dragged(e hotty.Event) bool {
 	if e.Drag != nil {
 		d.Drag = *e.Drag
 	}
+	finger := -1
+	if e.Finger != nil {
+		finger = *e.Finger
+	}
+	i := slices.IndexFunc(s.drags, func(g dragging) bool { return g.finger == finger })
 	switch e.Kind {
 	case hotty.EventDragStart:
-		s.drag, s.dragButton, s.lifted = e.Target, e.Button, false
+		g := dragging{finger: finger, id: e.Target, button: e.Button, pointer: e.Pointer}
+		if i < 0 {
+			i, s.drags = len(s.drags), append(s.drags, g)
+		} else {
+			s.drags[i] = g
+		}
 		d.Start = true
 	case hotty.EventDrag:
-		if s.drag != "" && !s.lifted && !behind(s.drag) {
-			s.lifted, s.r.valid, ran = true, false, true
+		if i >= 0 && !s.drags[i].lifted && !behind(s.drags[i].id) {
+			s.drags[i].lifted, s.r.valid, ran = true, false, true
 		}
 	case hotty.EventDragEnd:
 		d.End = true
-		if s.lifted {
+		if i >= 0 && s.drags[i].lifted {
 			s.r.valid, ran = false, true
 		}
 	}
-	d.ID, d.Button = s.drag, s.dragButton
-	if e.Kind != hotty.EventDragStart && behind(s.drag) {
-		if d.End {
-			s.drag, s.dragButton, s.lifted = "", 0, false
-		}
+	if i < 0 {
 		return ran
 	}
-	if h := on.Get(s.drag); h != nil {
+	g := s.drags[i]
+	if d.End {
+		s.drags = slices.Delete(s.drags, i, i+1)
+	}
+	d.ID, d.Button, d.Pointer = g.id, g.button, g.pointer
+	if e.Kind != hotty.EventDragStart && behind(g.id) {
+		return ran
+	}
+	if h := on.Get(g.id); h != nil {
 		if fn, ok := h.Drag.(func(DragEvent)); ok {
 			fn(d)
 			ran = true
 		}
 	}
 	if d.End {
-		if h := on.Get(e.Target); e.Target != "" && s.drag != "" && h != nil && !behind(e.Target) {
+		if h := on.Get(e.Target); e.Target != "" && h != nil && !behind(e.Target) {
 			if fn, ok := h.Drop.(func(DragEvent)); ok {
 				fn(d)
 				ran = true
 			}
 		}
-		s.drag, s.dragButton, s.lifted = "", 0, false
 	}
 	return ran
+}
+
+// dragging is a drag under way: the finger the host numbers it with (-1
+// for the mouse's or a pen's, and in a 0.9 session), the element it began
+// on, the button and the kind of pointer its start said, and whether it
+// has moved, which gives the element the class dragging.
+type dragging struct {
+	finger  int
+	id      string
+	button  int
+	pointer string
+	lifted  bool
+}
+
+// lifted says whether a drag of the element id has moved.
+func (s *Surface) lifted(id string) bool {
+	for _, g := range s.drags {
+		if g.lifted && g.id == id {
+			return true
+		}
+	}
+	return false
+}
+
+// gestured takes a gesture's event (SPEC §9.8): the element's Gesture
+// hears each one, with the modifier keys and the kind of pointer its start
+// said.
+func (s *Surface) gestured(e hotty.Event) bool {
+	if e.Kind == hotty.EventGestureStart {
+		s.gesture = gesturing{id: e.Target, mods: e.Mods, pointer: e.Pointer}
+	}
+	g := s.gesture
+	if e.Kind == hotty.EventGestureEnd {
+		s.gesture = gesturing{}
+	}
+	if g.id == "" || e.Gesture == nil {
+		return false
+	}
+	h := s.frame.Get(g.id)
+	if h == nil {
+		return false
+	}
+	fn, ok := h.Gesture.(func(GestureEvent))
+	if !ok {
+		return false
+	}
+	fn(GestureEvent{Start: e.Kind == hotty.EventGestureStart, End: e.Kind == hotty.EventGestureEnd, Mods: g.mods, Pointer: g.pointer, Gesture: *e.Gesture})
+	return true
+}
+
+// gesturing is the gesture under way: the element that takes it, "" for
+// none, and its start's modifier keys and kind of pointer.
+type gesturing struct {
+	id      string
+	mods    int
+	pointer string
 }
 
 // chain is the ids of id's element and its ancestors, innermost first, up

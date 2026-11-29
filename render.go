@@ -111,6 +111,7 @@ func (s *Surface) paint() (f *rt.Frame, same bool, err error) {
 	f = rt.NewFrame(s, s.platform, s.focused, s.memo, s.n, s.keyMark, &s.slots)
 	f.Editing = &s.editing
 	f.Cells = s.host != nil
+	f.CellCSS = s.cell
 	if l := s.frame; l != nil {
 		// As much room as the last render took: a kept instance's
 		// registrations go in with no growing.
@@ -293,7 +294,7 @@ func (s *Surface) number(p *html.Node, pid string, t *tree, pre bool) {
 			setTabindex(c, "0")
 		}
 		pushed := s.writeKeys(c, id, t)
-		if s.lifted && id == s.drag {
+		if s.lifted(id) {
 			addClass(c, "dragging")
 		}
 		if isField(c) {

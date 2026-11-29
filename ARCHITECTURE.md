@@ -6,7 +6,7 @@ guides live in `docs/`, and API design rationale lives in `api/notes.md`.
 ## Module layout
 
 - **Public `surf*` packages**: `surf` (root), `surfkey`, `surfui` (`surfui/util`,
-  42 `surfui/<component>` packages), `surfapp`, `surftui`, `surfdev`
+  43 `surfui/<component>` packages), `surfapp`, `surftui`, `surfdev`
   (`surfdev/reloader`), `surftest`, and the `surftea` and `surfmd` submodules.
 - **`internal/core/`**: runtime internals shared by `surf`, `surfkey`, and
   `surfui` — `rt`, `input`, `keybind`, `keycap`, `keydefault`, `cssclass`,
@@ -108,6 +108,13 @@ The surface tracks the focused ancestor chain and the hovered pointer chain:
   handlers.
 - **press** fires `Outside` handlers for elements not containing the target.
 - **hover** updates the pointer chain and notifies `Hover` handlers.
+- **dragstart, drag, dragend** go to the dragged element's `Drag` (and at
+  the end the `Drop` under it), each finger's drag kept apart from the
+  mouse's by the finger the host numbers it with; **gesturestart,
+  gesture, gestureend** to the element's `Gesture`, with its start's
+  modifiers and kind of pointer; **wheel** to the element's `Wheel`.
+- **caps** with a new `cellcss` renders again with the cell's size in the
+  frame (a canvas's steps are pixels).
 - **key** walks the focused chain innermost-first (or outermost key-handling
   elements when nothing is focused). Keymap bindings from `surf.Bind` use
   options from `surfkey` (backed by `internal/core/keybind`).
@@ -191,7 +198,7 @@ wire (`surfapp/dev_js.go`). `hotty-surf shot` runs headless via
   `KitOn`/`Scope*Attrs`, `KittyImageSequence`).
 - **`surfui/internal/{listgroup,modal,style}`** holds private helpers shared by
   multiple components and the CSS build script.
-- **`surfui/<component>`** (42 packages) each own a single self-contained
+- **`surfui/<component>`** (43 packages) each own a single self-contained
   `.templ` component, optional embedded `.css`, explicit `Register`, and a
   co-located `surfui/<component>/story/story.templ` showcase registered in
   `internal/book/stories`.

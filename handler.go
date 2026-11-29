@@ -51,6 +51,10 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 			on = append(on, "drag")
 		case kindDrop:
 			on = append(on, "drop")
+		case kindGesture:
+			on = append(on, "gesture")
+		case kindWheel:
+			on = append(on, "wheel")
 		case kindView:
 			on = append(on, "view")
 		case kindSecondary:
@@ -141,6 +145,10 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 			e.Drag = h.fn
 		case kindDrop:
 			e.Drop = h.fn
+		case kindGesture:
+			e.Gesture = h.fn
+		case kindWheel:
+			e.Wheel = h.fn
 		case kindSecondary:
 			fn := h.fn.(func(hotty.Cell, hotty.Area))
 			e.Secondary = func(at *hotty.Cell, area hotty.Area) {
@@ -161,8 +169,8 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 }
 
 // A Handler is one of an element's handlers, for [On]. Click, Clicks,
-// Input, Check, Key, Focus, Outside, Hover, View, Submit, Drag, Drop and
-// Secondary, AuxClick and RightButton make them.
+// Input, Check, Key, Focus, Outside, Hover, View, Submit, Drag, Drop,
+// Gesture, Wheel and Secondary, AuxClick and RightButton make them.
 type Handler struct {
 	kind kind
 	fn   any      // the func the kind takes; nil is no handler
@@ -189,6 +197,8 @@ const (
 	kindAuxClick
 	kindRightButton
 	kindView
+	kindGesture
+	kindWheel
 )
 
 // handler is fn as a Handler of kind k, or no handler when absent (a nil
@@ -433,6 +443,23 @@ type DragEvent struct {
 	Mods int
 	// Button is the DOM button that began the drag, 0 for primary.
 	Button int
+	// Pointer is the kind of pointer that began the drag (hotty.PointerMouse,
+	// PointerPen, PointerTouch, or a later kind: hotty.PointerKind), as its
+	// start said, on each of its calls; "" from a host that doesn't say
+	// (a 0.9 session).
+	Pointer string
+	// Finger is a touch's drag's finger (SPEC §9.1): the host's number for
+	// it, 0 for the first finger down, on each of its calls; nil for the
+	// mouse's and a pen's drag, and in a 0.9 session. Each finger that
+	// drags is a drag of its own, so an element that several fingers drag
+	// at once (a whiteboard, a mixer's faders) tells their calls apart by
+	// it.
+	Finger *int
+	// Cut is true at an End the host cut short (SPEC §9.1): a gesture took
+	// the fingers over, the surface was hidden or given a new document, or
+	// the host lost the pointer. A whiteboard drops the stroke a pinch cut
+	// short, and keeps one the user let go of.
+	Cut bool
 	// Drag is where the pointer is, as hotty-go reads the host's detail:
 	// its cell (Col, Row, counted from the surface's top left and going
 	// on past its edges), its step in ID's box (X, Y) and its step in
@@ -494,6 +521,67 @@ func Drag(fn func(d DragEvent)) Handler {
 // and dropped on.
 func Drop(fn func(d DragEvent)) Handler {
 	return handler(kindDrop, fn, fn == nil)
+}
+
+// A GestureEvent is a gesture's transform (SPEC §9.8), as Gesture's
+// handler hears it.
+type GestureEvent struct {
+	// Start is true for the gesture's first call, and End for its last:
+	// fewer than two fingers left, the touchpad's pinch over, or the host
+	// cutting it short; both are false for each change between them.
+	Start, End bool
+	// Mods is the modifier keys held when it started (hotty.ModShift, etc.).
+	Mods int
+	// Pointer is the kind of pointer that makes it, as its start said, on
+	// each call: hotty.PointerTouch for fingers on the screen,
+	// hotty.PointerMouse for a touchpad's pinch.
+	Pointer string
+	// Gesture is where the fingers' centre is, its cell (C, R) and its step
+	// in the element (X, Y, for an element with data-steps), with the
+	// transform since the start: Scale and Angle, 1 and 0 at the Start.
+	// Each call carries the whole transform, never a change, so a view
+	// applies it to the view it had at the Start.
+	hotty.Gesture
+}
+
+// Gesture makes the element take two fingers (data-on gesture) and calls
+// fn with their transform, from the start to the end (SPEC §9.8): a map or
+// a canvas pinches to zoom and pans with the fingers' centre. A touchpad's
+// pinch over the element is a gesture too. Two fingers over it are never
+// the host's: a pinch there doesn't zoom the terminal, nor does a
+// two-finger pan scroll. One finger is still a drag, where the element has
+// Drag and its touch-action pans nothing, and the gesture cuts that drag
+// short (DragEvent.Cut) when the second finger lands.
+//
+// A host of 0.9 reports no gesture: fn is never called, and two fingers
+// are the host's.
+func Gesture(fn func(g GestureEvent)) Handler {
+	return handler(kindGesture, fn, fn == nil)
+}
+
+// A WheelEvent is a wheel's or a touchpad's scroll over an element that
+// takes it (SPEC §9.9), as Wheel's handler hears it.
+type WheelEvent struct {
+	// Mods is the modifier keys held (hotty.ModShift, etc.): hotty.ModCtrl
+	// with a touchpad's scroll is how a browser reports a pinch.
+	Mods int
+	// Wheel is how far it would have scrolled, in CSS pixels (DX, DY),
+	// summed over a frame, where the pointer is (its cell, and its step
+	// on an element with data-steps), and whether the device scrolls by
+	// pixels (Precise: a touchpad) or by a wheel's notches.
+	hotty.Wheel
+}
+
+// Wheel makes the element take the wheel (data-on wheel) and calls fn
+// for each frame's scroll over it, in pixels (SPEC §9.9): nothing scrolls
+// there, the document around it included, and the terminal hears none of
+// it, Ctrl held or not. A canvas zooms on a wheel's notches and on Ctrl,
+// and pans on a touchpad's scroll.
+//
+// A host of 0.9 reports no wheel: fn is never called, and the wheel does
+// what it does over any element.
+func Wheel(fn func(w WheelEvent)) Handler {
+	return handler(kindWheel, fn, fn == nil)
 }
 
 // Secondary calls fn for a context-menu gesture on or inside the element

@@ -39,6 +39,9 @@ type Surface struct {
 	out      io.Writer
 	platform hotty.Platform
 	legacy   bool
+	// cell is a cell's size in CSS pixels, from Attach's caps and the caps
+	// events since (rt.Frame.CellCSS).
+	cell hotty.Size
 	// editing are the editing keymaps' bindings for platform, each made
 	// the first time a render binds it and kept until Attach: every frame
 	// shares them (rt.Frame.Editing).
@@ -99,9 +102,8 @@ type Surface struct {
 	hoverIn          []string
 	hoverAt          string          // the element under the pointer, as the host last said
 	pressed          bool            // the last event was a primary press on the surface (see event)
-	dragButton       int             // DOM button that began the current drag
-	drag             string          // the element a drag under way began on, "" for none
-	lifted           bool            // that drag has moved: the element has the class dragging
+	drags            []dragging      // the drags under way: the mouse's or a pen's, and each finger's
+	gesture          gesturing       // the gesture under way
 	modalPressed     bool            // the last press was inside the active modal's scope
 	modalFocus       string          // first or last modal control to focus after an event
 	asked            string          // the element the last frame's Autofocus asked for
@@ -158,7 +160,9 @@ func (s *Surface) Name() string {
 // hottytea's ReadyMsg): the version it speaks, and its platform, which
 // [Platform] gives a render. The zero Caps is a host of hotty's current
 // version on the zero Platform (ctrl), which is what a cells.Screen is.
-// Attach again when they change.
+// Attach again when they change. A caps event given to Event that changes
+// the cell's size (cellcss, SPEC §4) needs none: the surface renders again
+// with the new size, which a canvas's steps follow.
 //
 // Two rules for the program that drives it:
 //
@@ -178,6 +182,7 @@ func (s *Surface) Attach(w io.Writer, caps hotty.Caps) {
 	}
 	s.platform = hotty.PlatformOf(caps)
 	s.legacy = caps.V == "0.8"
+	s.cell = caps.CellCSS
 	s.editing = rt.Editing{}
 	// A compiled instance's keys are its platform's.
 	s.forgetInstances()

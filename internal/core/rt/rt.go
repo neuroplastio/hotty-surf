@@ -50,11 +50,18 @@ type Handlers struct {
 	Hover   func(bool)
 	View    func(bool)
 	Submit  func()
-	// Drag and Drop are surf.Drag's and surf.Drop's, as any: the event's
-	// type is surf's (rt can't import surf). Secondary is surf.Secondary's.
-	Aux        any
-	Drag, Drop any
-	Secondary  func(*hotty.Cell, hotty.Area)
+	// Drag and Drop are surf.Drag's and surf.Drop's, Gesture and Wheel
+	// surf.Gesture's and surf.Wheel's, as any: the event's type is surf's
+	// (rt can't import surf). Secondary is surf.Secondary's.
+	Aux            any
+	Drag, Drop     any
+	Gesture, Wheel any
+	Secondary      func(*hotty.Cell, hotty.Area)
+	// Area is the kit's, beside a View handler: it hears the element's
+	// area from each view event that has it in view (SPEC §9.5), and says
+	// whether that changed what it renders: a canvas sizes its steps in
+	// pixels from it.
+	Area func(hotty.Area) bool
 }
 
 // A Bind is one key bound to one of SPEC §10.2's actions: a field's edit
@@ -132,6 +139,9 @@ type Frame struct {
 	Reveal, RevealAt string
 	// Platform is the host's, for a render that shows keys.
 	Platform hotty.Platform
+	// CellCSS is a cell's size in CSS pixels, as the host's capabilities
+	// last said (SPEC §4); zero where they said none.
+	CellCSS hotty.Size
 	// Cells says the host draws the surface in character cells (an
 	// in-process Screen: surfapp's, run's, surftea's), so components
 	// render their TUI markup (surfui.ModeOf).
