@@ -98,7 +98,7 @@ func TestDraggingClass(t *testing.T) {
 		return d
 	}
 	ev := func(kind, target string) {
-		if err := s.Event(hotty.Event{Surface: "t", Kind: kind, Target: target, Finger: -1, Drag: &hotty.Drag{}}); err != nil {
+		if err := s.Event(hotty.Event{Surface: "t", Kind: kind, Target: target, Drag: &hotty.Drag{}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -177,7 +177,7 @@ func TestAuxiliaryHandlers(t *testing.T) {
 		}
 	}
 	for _, kind := range []string{hotty.EventDragStart, hotty.EventDrag, hotty.EventDragEnd} {
-		e := hotty.Event{Surface: "t", Target: "row", Kind: kind, Finger: -1}
+		e := hotty.Event{Surface: "t", Target: "row", Kind: kind}
 		if kind == hotty.EventDragStart {
 			e.Button = hotty.ButtonMiddle
 		}

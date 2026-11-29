@@ -510,7 +510,11 @@ func (s *Surface) secondary(e hotty.Event) bool {
 func (s *Surface) dragged(e hotty.Event) bool {
 	on := s.frame
 	ran := false
-	d := DragEvent{Over: e.Target, Mods: e.Mods, Finger: e.Finger, Cut: e.Cut}
+	finger := -1
+	if e.HasFinger {
+		finger = e.Finger
+	}
+	d := DragEvent{Over: e.Target, Mods: e.Mods, Finger: finger, Cut: e.Cut}
 	// An active modal confines the pointer as it does the keyboard: a drag
 	// of an element behind it (one that began before it opened) ends
 	// without a word and isn't lifted (no dragging class), and a Drop
@@ -522,7 +526,6 @@ func (s *Surface) dragged(e hotty.Event) bool {
 	if e.Drag != nil {
 		d.Drag = *e.Drag
 	}
-	finger := e.Finger
 	i := slices.IndexFunc(s.drags, func(g dragging) bool { return g.finger == finger })
 	switch e.Kind {
 	case hotty.EventDragStart:
