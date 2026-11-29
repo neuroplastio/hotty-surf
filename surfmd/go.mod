@@ -15,7 +15,7 @@ require (
 	github.com/yuin/goldmark v1.8.7
 	golang.org/x/net v0.62.0
 	neuroplast.io/hotty-go v0.10.0
-	neuroplast.io/hotty-surf v0.8.3
+	neuroplast.io/hotty-surf v0.9.0
 )
 
 require (
