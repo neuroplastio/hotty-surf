@@ -15,6 +15,7 @@ import (
 	"neuroplast.io/hotty-go/hottytest"
 	"neuroplast.io/hotty-surf"
 	"neuroplast.io/hotty-surf/internal/core/input"
+	"neuroplast.io/hotty-surf/surfui"
 	"neuroplast.io/hotty-surf/surfui/canvas"
 )
 
@@ -345,4 +346,14 @@ func TestCanvasSetCameraZoomBy(t *testing.T) {
 	b.camera(360-360*2, 216-216*2, 2)
 	b.st.ZoomBy(0)
 	b.camera(360-360*2, 216-216*2, 2)
+}
+
+// CSS is the canvas's rules alone, which Register adds to a kit's
+// stylesheet.
+func TestCanvasCSS(t *testing.T) {
+	css := canvas.CSS()
+	kit := surfui.NewRegistry().Register(canvas.Register).Stylesheet()
+	if !strings.Contains(css, "[data-hotty-canvas]") || len(css) >= len(kit) || !strings.Contains(kit, css) {
+		t.Fatalf("canvas.CSS is not the canvas's rules alone:\n%s", css)
+	}
 }

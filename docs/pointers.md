@@ -100,6 +100,13 @@ What it does by default:
   `Discard` (400ms). The keys are the canvas's
   kit defaults: a `surfui.KeyScope` around it takes any of them first, and
   binds others (`{Key: "h", Name: "home", Run: a.view.Home}`).
+- **The keyboard:** a press on the canvas gives it the keyboard
+  (`tabindex="0"`), and from then on its keys are the surface's. An app
+  whose keys come from the terminal binds them in a `surfui.KeyScope`
+  around the canvas, or the canvas has them while it has the focus.
+- **Its stylesheet alone:** `canvas.CSS()` is the canvas's own rules,
+  without the kit's, for an app with its own CSS and no Basecoat sheet:
+  `surf.New("board", page, appCSS+canvas.CSS())`.
 - **The camera** is `State.Camera()`: the drawing's origin at `X`, `Y` in
   the canvas, drawn `Zoom` times its size. `State.Home`, `State.ZoomBy`
   (about the centre, as `+` and `-`) and `State.SetCamera` move it from the

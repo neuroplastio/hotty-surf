@@ -27,6 +27,11 @@ var css string
 // Register registers canvas's CSS with r.
 func Register(r *surfui.Registry) { r.CSS("canvas", css) }
 
+// CSS is the canvas's own stylesheet, its rules alone, without the kit's:
+// for an app with its own CSS and no Basecoat sheet, which adds it to its
+// own (surf.New's css).
+func CSS() string { return css }
+
 // Props configures a Canvas. Its zero value takes the defaults each field
 // names.
 type Props struct {
@@ -175,9 +180,11 @@ func (st *State) drawing(s [2]float64) (float64, float64) {
 // View renders a Canvas over the drawing in its children: SVG elements
 // (paths, groups, shapes), in the drawing's units, which the canvas pans
 // and zooms as one with an SVG transform. The canvas takes its size from
-// what holds it (Class sizes it), and has the keyboard once pressed: 0
-// goes home, + or = and - zoom about its centre, and the arrows pan. A
-// surfui.KeyScope around it takes any of them first.
+// what holds it (Class sizes it), and takes the keyboard when pressed
+// (tabindex="0"): 0 goes home, + or = and - zoom about its centre, and the
+// arrows pan. A surfui.KeyScope around it takes any of them first. Its
+// keys are then the surface's, so an app whose keys come from the
+// terminal binds them in a KeyScope around the canvas too.
 //
 // In cells, which draw no SVG, the canvas is a line that says its zoom.
 //

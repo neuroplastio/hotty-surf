@@ -399,6 +399,7 @@ pkg neuroplast.io/hotty-surf/surfui/buttongroup, type Props struct, Attrs templ.
 pkg neuroplast.io/hotty-surf/surfui/buttongroup, type Props struct, Class string
 pkg neuroplast.io/hotty-surf/surfui/buttongroup, type Props struct, Orientation Orientation
 pkg neuroplast.io/hotty-surf/surfui/buttongroup/story, func Register(*story.Registry)
+pkg neuroplast.io/hotty-surf/surfui/canvas, func CSS() string
 pkg neuroplast.io/hotty-surf/surfui/canvas, func Register(*surfui.Registry)
 pkg neuroplast.io/hotty-surf/surfui/canvas, func View(*State, Props) templ.Component
 pkg neuroplast.io/hotty-surf/surfui/canvas, method (*State) Camera() Camera

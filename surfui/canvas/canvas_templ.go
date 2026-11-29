@@ -42,6 +42,11 @@ var css string
 // Register registers canvas's CSS with r.
 func Register(r *surfui.Registry) { r.CSS("canvas", css) }
 
+// CSS is the canvas's own stylesheet, its rules alone, without the kit's:
+// for an app with its own CSS and no Basecoat sheet, which adds it to its
+// own (surf.New's css).
+func CSS() string { return css }
+
 // Props configures a Canvas. Its zero value takes the defaults each field
 // names.
 type Props struct {
@@ -190,9 +195,11 @@ func (st *State) drawing(s [2]float64) (float64, float64) {
 // View renders a Canvas over the drawing in its children: SVG elements
 // (paths, groups, shapes), in the drawing's units, which the canvas pans
 // and zooms as one with an SVG transform. The canvas takes its size from
-// what holds it (Class sizes it), and has the keyboard once pressed: 0
-// goes home, + or = and - zoom about its centre, and the arrows pan. A
-// surfui.KeyScope around it takes any of them first.
+// what holds it (Class sizes it), and takes the keyboard when pressed
+// (tabindex="0"): 0 goes home, + or = and - zoom about its centre, and the
+// arrows pan. A surfui.KeyScope around it takes any of them first. Its
+// keys are then the surface's, so an app whose keys come from the
+// terminal binds them in a KeyScope around the canvas too.
 //
 // In cells, which draw no SVG, the canvas is a line that says its zoom.
 //
@@ -619,7 +626,7 @@ func canvasMarkup(v *view) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs("canvas " + v.zoom())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 537, Col: 31}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 544, Col: 31}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
@@ -637,7 +644,7 @@ func canvasMarkup(v *view) templ.Component {
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.size(v.w)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 539, Col: 26}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 546, Col: 26}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 		if templ_7745c5c3_Err != nil {
@@ -650,7 +657,7 @@ func canvasMarkup(v *view) templ.Component {
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.size(v.h)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 539, Col: 49}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 546, Col: 49}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 		if templ_7745c5c3_Err != nil {
@@ -663,7 +670,7 @@ func canvasMarkup(v *view) templ.Component {
 		var templ_7745c5c3_Var7 string
 		templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.transform()).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 540, Col: 31}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 547, Col: 31}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 		if templ_7745c5c3_Err != nil {
