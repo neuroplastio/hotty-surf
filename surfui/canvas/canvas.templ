@@ -134,6 +134,8 @@ func (st *State) Home() { st.cam = Camera{} }
 // goes home, + or = and - zoom about its centre, and the arrows pan. A
 // surfui.KeyScope around it takes any of them first.
 //
+// In cells, which draw no SVG, the canvas is a line that says its zoom.
+//
 // The canvas measures itself in cells, as the host lays it out, and in
 // pixels by the host's cell (cellcss, SPEC §4), whose changes it follows:
 // its pointer's steps are pixels, so a canvas sized in whole cells (one
@@ -479,6 +481,12 @@ func (v *view) size(px float64) string {
 	return num(px, 1)
 }
 
+// zoom is the camera's zoom as a percentage: what cells, which draw no
+// SVG, show of the canvas.
+func (v *view) zoom() string {
+	return strconv.Itoa(int(math.Round(v.st.Camera().Zoom*100))) + "%"
+}
+
 // transform is the camera as an SVG transform.
 func (v *view) transform() string {
 	c := v.st.Camera()
@@ -502,6 +510,9 @@ templ canvasMarkup(v *view) {
 		}
 		{ v.attrs(ctx)... }
 	>
+		if surfui.ModeOf(ctx) != surfui.ModeHotty {
+			<span>{ "canvas " + v.zoom() }</span>
+		}
 		<svg width={ v.size(v.w) } height={ v.size(v.h) }>
 			<g transform={ v.transform() }>
 				{ children... }
