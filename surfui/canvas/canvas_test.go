@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -144,10 +145,16 @@ func TestCanvasSteps(t *testing.T) {
 	if steps := b.attr("data-steps"); steps != "720 432" {
 		t.Fatalf("data-steps %q, want 720 432", steps)
 	}
+	if html := b.h.Surface("t").HTML(); !strings.Contains(html, `width="720" height="432"`) {
+		t.Fatalf("the svg is not sized in pixels: %s", html)
+	}
 	b.h.Change(func(c *hotty.Caps) { c.CellCSS = hotty.Size{W: 10, H: 20} })
 	b.settle()
 	if steps := b.attr("data-steps"); steps != "800 480" {
 		t.Fatalf("data-steps %q after the cell grew, want 800 480", steps)
+	}
+	if html := b.h.Surface("t").HTML(); !strings.Contains(html, `width="800" height="480"`) {
+		t.Fatalf("the svg did not follow the cell: %s", html)
 	}
 }
 

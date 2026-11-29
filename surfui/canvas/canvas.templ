@@ -469,6 +469,16 @@ func (v *view) aux(a surf.AuxEvent) {
 	}
 }
 
+// size is the svg's width or height: the canvas's in pixels once the host
+// has said where it is, which an SVG engine resolves as a browser does
+// where a percentage of its box may not be.
+func (v *view) size(px float64) string {
+	if px <= 0 {
+		return "100%"
+	}
+	return num(px, 1)
+}
+
 // transform is the camera as an SVG transform.
 func (v *view) transform() string {
 	c := v.st.Camera()
@@ -492,7 +502,7 @@ templ canvasMarkup(v *view) {
 		}
 		{ v.attrs(ctx)... }
 	>
-		<svg width="100%" height="100%">
+		<svg width={ v.size(v.w) } height={ v.size(v.h) }>
 			<g transform={ v.transform() }>
 				{ children... }
 			</g>
