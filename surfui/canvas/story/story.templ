@@ -57,7 +57,7 @@ func (s *stroke) d() string {
 
 func num(x float64) string { return strconv.FormatFloat(math.Round(x*10)/10, 'f', -1, 64) }
 
-// tool draws: a stroke per drag, dropped where a pinch cut it short.
+// tool draws: a stroke per drag, thrown away where a pinch cut it short.
 func (p *pad) tool(d canvas.Drag) {
 	if p.live == nil {
 		p.live = map[int]*stroke{}
@@ -76,7 +76,7 @@ func (p *pad) tool(d canvas.Drag) {
 	if d.End {
 		delete(p.live, d.Finger)
 	}
-	if d.Drop {
+	if d.Discard {
 		for i, t := range p.strokes {
 			if t == s {
 				p.strokes = append(p.strokes[:i], p.strokes[i+1:]...)
@@ -100,12 +100,18 @@ templ scribble(p *pad) {
 					Pen
 				}
 			}
+			@button.View(button.Props{ID: "out", Variant: surfui.Outline, Size: surfui.Small, OnClick: func() { p.view.ZoomBy(0.8) }}) {
+				-
+			}
 			@button.View(button.Props{ID: "home", Variant: surfui.Outline, Size: surfui.Small, OnClick: p.view.Home}) {
 				{ p.zoom() }
 			}
+			@button.View(button.Props{ID: "in", Variant: surfui.Outline, Size: surfui.Small, OnClick: func() { p.view.ZoomBy(1.25) }}) {
+				+
+			}
 		</div>
 		<div class="h-64 overflow-hidden">
-			@canvas.View(&p.view, canvas.Props{ID: "pad", Hand: p.hand, OnTool: p.tool}) {
+			@canvas.View(&p.view, canvas.Props{ID: "pad", Hand: p.hand, OnDrag: p.tool}) {
 				for _, s := range p.strokes {
 					<path id={ s.id } d={ s.d() } fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
 				}

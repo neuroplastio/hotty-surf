@@ -28,6 +28,8 @@ package surftest
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -305,6 +307,66 @@ func (r *Rig) AuxClick(sel string, button int) {
 		r.t.Fatalf("surftest: auxiliary click on %s: %v", sel, err)
 	}
 	r.settle()
+}
+
+// Wheel turns a wheel's notches by dx, dy CSS pixels over the one element
+// matching sel (SPEC §9.9), at the centre of the element that takes it:
+// its surf.Wheel hears it. It fails the test if sel matches no element or
+// more than one, or if nothing there takes the wheel.
+func (r *Rig) Wheel(sel string, dx, dy float64) {
+	r.t.Helper()
+	n := r.One(sel)
+	x, y := centre(n, "wheel")
+	if err := r.host.Wheel(r.s.Name(), attr(n, "id"), hotty.Wheel{DX: dx, DY: dy, X: x, Y: y}); err != nil {
+		r.t.Fatalf("surftest: wheel over %s: %v", sel, err)
+	}
+	r.settle()
+}
+
+// Pinch pinches two fingers on the touchscreen over the one element
+// matching sel to scale times their spread (SPEC §9.8), at the centre of
+// the element that takes it: its surf.Gesture hears the start, one change
+// to scale, and the end. The user points with the mouse again after it.
+// It fails the test if sel matches no element or more than one, or if
+// nothing there takes a gesture.
+func (r *Rig) Pinch(sel string, scale float64) {
+	r.t.Helper()
+	n := r.One(sel)
+	x, y := centre(n, "gesture")
+	g := hotty.Gesture{X: x, Y: y, Fingers: 2}
+	r.host.UsePointer(hotty.PointerTouch)
+	defer r.host.UsePointer(hotty.PointerMouse)
+	if err := r.host.GestureStart(r.s.Name(), attr(n, "id"), g); err != nil {
+		r.t.Fatalf("surftest: pinch on %s: %v", sel, err)
+	}
+	r.settle()
+	g.Scale = scale
+	if err := r.host.GestureChange(g); err != nil {
+		r.t.Fatalf("surftest: pinch on %s: %v", sel, err)
+	}
+	r.settle()
+	if err := r.host.GestureEnd(g); err != nil {
+		r.t.Fatalf("surftest: pinch on %s: %v", sel, err)
+	}
+	r.settle()
+}
+
+// centre is the middle step of the nearest element from n outward with
+// event in its data-on, along each axis its data-steps counts.
+func centre(n *html.Node, event string) (x, y int) {
+	for ; n != nil; n = n.Parent {
+		if n.Type == html.ElementNode && slices.Contains(strings.Fields(attr(n, "data-on")), event) {
+			f := strings.Fields(attr(n, "data-steps"))
+			if len(f) > 0 {
+				x, _ = strconv.Atoi(f[0])
+			}
+			if len(f) > 1 {
+				y, _ = strconv.Atoi(f[1])
+			}
+			return x / 2, y / 2
+		}
+	}
+	return 0, 0
 }
 
 // Type gives the keyboard to the one field matching sel and types text into

@@ -449,12 +449,12 @@ type DragEvent struct {
 	// (a 0.9 session).
 	Pointer string
 	// Finger is a touch's drag's finger (SPEC §9.1): the host's number for
-	// it, 0 for the first finger down, on each of its calls; nil for the
+	// it, 0 for the first finger down, on each of its calls; -1 for the
 	// mouse's and a pen's drag, and in a 0.9 session. Each finger that
 	// drags is a drag of its own, so an element that several fingers drag
 	// at once (a whiteboard, a mixer's faders) tells their calls apart by
 	// it.
-	Finger *int
+	Finger int
 	// Cut is true at an End the host cut short (SPEC §9.1): a gesture took
 	// the fingers over, the surface was hidden or given a new document, or
 	// the host lost the pointer. A whiteboard drops the stroke a pinch cut
@@ -536,8 +536,9 @@ type GestureEvent struct {
 	// each call: hotty.PointerTouch for fingers on the screen,
 	// hotty.PointerMouse for a touchpad's pinch.
 	Pointer string
-	// Gesture is where the fingers' centre is, its cell (C, R) and its step
-	// in the element (X, Y, for an element with data-steps), with the
+	// Gesture is where the fingers' centre is, its cell (Col, Row) and its
+	// step in the element (X, Y, each with whether the host said it: HasX,
+	// HasY; for an element with data-steps), with the
 	// transform since the start: Scale and Angle, 1 and 0 at the Start.
 	// Each call carries the whole transform, never a change, so a view
 	// applies it to the view it had at the Start.

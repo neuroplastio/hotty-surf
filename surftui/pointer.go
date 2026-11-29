@@ -268,7 +268,7 @@ func (c *Screen) cutDrag() {
 	}
 	c.drag, c.down, c.held = nil, nil, false
 	g := hotty.Drag{Col: d.c, Row: d.r, X: d.x, Y: d.y, HasX: d.sx > 0, HasY: d.sy > 0}
-	c.emit(hotty.Event{Kind: hotty.EventDragEnd, Drag: &g})
+	c.emit(hotty.Event{Kind: hotty.EventDragEnd, Finger: -1, Drag: &g})
 }
 
 // fieldResize tracks a live drag of a textarea's bottom-right resize grip.
@@ -779,7 +779,7 @@ func (c *Screen) beginDrag(d *dragging, mods, button int) {
 	g.Y, g.HasY = dragStep(d.r, d.box.y, d.box.h, d.sy)
 	d.x, d.y = g.X, g.Y
 	c.drag = d
-	c.emit(hotty.Event{Kind: hotty.EventDragStart, Target: d.from, Mods: mods &^ hotty.ModAlt, Button: button, Drag: &g})
+	c.emit(hotty.Event{Kind: hotty.EventDragStart, Target: d.from, Mods: mods &^ hotty.ModAlt, Button: button, Finger: -1, Drag: &g})
 }
 
 // dragTo is the pointer at col, row during the drag: a drag (or the
@@ -810,7 +810,7 @@ func (c *Screen) dragTo(kind string, col, row, mods int) bool {
 		return true
 	}
 	d.t, d.c, d.r, d.x, d.y, d.tx, d.ty, d.hasT = t, col, row, g.X, g.Y, g.TX, g.TY, g.HasTX || g.HasTY
-	c.emit(hotty.Event{Kind: kind, Target: t, Mods: mods, Drag: &g})
+	c.emit(hotty.Event{Kind: kind, Target: t, Mods: mods, Finger: -1, Drag: &g})
 	return true
 }
 

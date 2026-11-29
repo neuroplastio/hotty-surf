@@ -11,7 +11,7 @@ import (
 )
 
 // A whiteboard keeps its strokes in the drawing's units, each in progress
-// by its finger, and drops one a pinch cut short; the canvas pans and
+// by its finger, and throws away one a pinch cut short; the canvas pans and
 // zooms them. In a .templ file the drawing is the canvas's children:
 // @canvas.View(&a.view, canvas.Props{…}) { <path …></path> }.
 func ExampleView() {
@@ -19,7 +19,7 @@ func ExampleView() {
 	strokes := map[int][]float64{}
 	draw := func(d canvas.Drag) {
 		switch {
-		case d.Drop:
+		case d.Discard:
 			delete(strokes, d.Finger)
 		default:
 			strokes[d.Finger] = append(strokes[d.Finger], d.X, d.Y)
@@ -27,7 +27,7 @@ func ExampleView() {
 	}
 	page := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		drawing := templ.Raw(`<path d="M0 0 L100 100" fill="none" stroke="currentColor"></path>`)
-		return canvas.View(&view, canvas.Props{ID: "board", OnTool: draw}).Render(templ.WithChildren(ctx, drawing), w)
+		return canvas.View(&view, canvas.Props{ID: "board", OnDrag: draw}).Render(templ.WithChildren(ctx, drawing), w)
 	})
 	_ = surf.New("board", page, surfui.Stylesheet())
 }

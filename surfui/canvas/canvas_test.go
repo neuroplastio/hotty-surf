@@ -29,15 +29,17 @@ type board struct {
 	st    canvas.State
 	p     canvas.Props
 	heard []string
+	mods  []int // each call's Mods
 }
 
 func start(t *testing.T, p canvas.Props, version string) *board {
 	t.Helper()
 	b := &board{t: t, h: hottytest.New(t, hottytest.Size(80, 24)), p: p}
 	b.p.ID = "pad"
-	b.p.OnTool = func(d canvas.Drag) {
-		b.heard = append(b.heard, fmt.Sprintf("finger=%d %s button=%d start=%v end=%v drop=%v at=%s,%s",
-			d.Finger, d.Pointer, d.Button, d.Start, d.End, d.Drop, num(d.X), num(d.Y)))
+	b.p.OnDrag = func(d canvas.Drag) {
+		b.mods = append(b.mods, d.Mods)
+		b.heard = append(b.heard, fmt.Sprintf("finger=%d %s button=%d start=%v end=%v discard=%v at=%s,%s",
+			d.Finger, d.Pointer, d.Button, d.Start, d.End, d.Discard, num(d.X), num(d.Y)))
 	}
 	view := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		return canvas.View(&b.st, b.p).Render(ctx, w)
@@ -133,7 +135,7 @@ func (b *board) attr(name string) string {
 
 func num(x float64) string { return fmt.Sprint(math.Round(x*100) / 100) }
 
-func at(x, y int) (*int, *int) { return &x, &y }
+func at(x, y int) (int, int) { return x, y }
 
 // The canvas asks for drags, the wheel and gestures, and steps of a CSS
 // pixel each, which follow the host's cell.
@@ -164,15 +166,15 @@ func TestCanvasSteps(t *testing.T) {
 func TestCanvasMouse(t *testing.T) {
 	b := start(t, canvas.Props{}, hotty.Version)
 	b.do(b.h.DragStartStep("t", "pad", 11, 3, 100, 50), b.h.DragMoveStep("pad", 12, 3, 110, 60), b.h.DragEndStep("pad", 12, 3, 110, 60))
-	b.want("finger=-1 mouse button=0 start=true end=false drop=false at=100,50",
-		"finger=-1 mouse button=0 start=false end=false drop=false at=110,60",
-		"finger=-1 mouse button=0 start=false end=true drop=false at=110,60")
+	b.want("finger=-1 mouse button=0 start=true end=false discard=false at=100,50",
+		"finger=-1 mouse button=0 start=false end=false discard=false at=110,60",
+		"finger=-1 mouse button=0 start=false end=true discard=false at=110,60")
 	b.do(b.h.DragStartButtonStep("t", "pad", hotty.ButtonMiddle, 11, 5, 100, 100), b.h.DragMoveStep("pad", 16, 6, 150, 120), b.h.DragEnd("pad", 16, 6))
 	b.want()
 	b.camera(50, 20, 1)
 	b.do(b.h.DragStartStep("t", "pad", 16, 6, 150, 120), b.h.DragEnd("pad", 16, 6))
-	b.want("finger=-1 mouse button=0 start=true end=false drop=false at=100,100",
-		"finger=-1 mouse button=0 start=false end=true drop=false at=100,100")
+	b.want("finger=-1 mouse button=0 start=true end=false discard=false at=100,100",
+		"finger=-1 mouse button=0 start=false end=true discard=false at=100,100")
 	x, y := at(360, 216)
 	b.do(b.h.Wheel("t", "pad", hotty.Wheel{DY: 100, X: x, Y: y}))
 	z := math.Exp(-0.15)
@@ -214,19 +216,19 @@ func TestCanvasTouchpad(t *testing.T) {
 func TestCanvasPinch(t *testing.T) {
 	b := start(t, canvas.Props{}, hotty.Version)
 	x, y := at(360, 216)
-	b.do(b.h.GestureStart("t", "pad", hotty.Gesture{C: 40, R: 12, X: x, Y: y, Fingers: 2}))
+	b.do(b.h.GestureStart("t", "pad", hotty.Gesture{Col: 40, Row: 12, X: x, Y: y, Fingers: 2}))
 	x2, y2 := at(370, 216)
-	b.do(b.h.GestureChange(hotty.Gesture{C: 41, R: 12, X: x2, Y: y2, Scale: 2, Fingers: 2}))
+	b.do(b.h.GestureChange(hotty.Gesture{Col: 41, Row: 12, X: x2, Y: y2, Scale: 2, Fingers: 2}))
 	// k = 2: the zoom is 2², and the centre moved twice as far, to 380;
 	// the drawing's 360,216 is under it.
 	b.camera(380-360*4, 216-216*4, 4)
-	b.do(b.h.GestureEnd(hotty.Gesture{C: 41, R: 12, X: x2, Y: y2, Scale: 2, Fingers: 2}))
+	b.do(b.h.GestureEnd(hotty.Gesture{Col: 41, Row: 12, X: x2, Y: y2, Scale: 2, Fingers: 2}))
 	b.camera(380-360*4, 216-216*4, 4)
 
 	b = start(t, canvas.Props{}, hotty.Version)
 	b.h.UsePointer(hotty.PointerTouch)
-	b.do(b.h.GestureStart("t", "pad", hotty.Gesture{C: 40, R: 12, X: x, Y: y, Fingers: 2}))
-	b.do(b.h.GestureChange(hotty.Gesture{C: 41, R: 12, X: x2, Y: y2, Scale: 2, Fingers: 2}))
+	b.do(b.h.GestureStart("t", "pad", hotty.Gesture{Col: 40, Row: 12, X: x, Y: y, Fingers: 2}))
+	b.do(b.h.GestureChange(hotty.Gesture{Col: 41, Row: 12, X: x2, Y: y2, Scale: 2, Fingers: 2}))
 	b.camera(370-360*2, 216-216*2, 2)
 	b.want()
 }
@@ -244,22 +246,22 @@ func TestCanvasTwoFingers(t *testing.T) {
 	}
 	b.do(b.h.TouchDragMoveStep(f1, "pad", 31, 2, 310, 30), b.h.TouchDragMoveStep(f0, "pad", 2, 2, 20, 30),
 		b.h.TouchDragEnd(f0, "pad", 2, 2), b.h.TouchDragEnd(f1, "pad", 31, 2))
-	b.want("finger=0 touch button=0 start=true end=false drop=false at=10,10",
-		"finger=1 touch button=0 start=true end=false drop=false at=300,10",
-		"finger=1 touch button=0 start=false end=false drop=false at=310,30",
-		"finger=0 touch button=0 start=false end=false drop=false at=20,30",
-		"finger=0 touch button=0 start=false end=true drop=false at=20,30",
-		"finger=1 touch button=0 start=false end=true drop=false at=310,30")
+	b.want("finger=0 touch button=0 start=true end=false discard=false at=10,10",
+		"finger=1 touch button=0 start=true end=false discard=false at=300,10",
+		"finger=1 touch button=0 start=false end=false discard=false at=310,30",
+		"finger=0 touch button=0 start=false end=false discard=false at=20,30",
+		"finger=0 touch button=0 start=false end=true discard=false at=20,30",
+		"finger=1 touch button=0 start=false end=true discard=false at=310,30")
 }
 
 // A second finger that lands for a pinch cuts the first's stroke short:
-// dropped, where it began less than CutDrop before; kept after.
+// discarded, where it began less than DiscardCut before; kept after.
 func TestCanvasGestureCutsStroke(t *testing.T) {
 	for _, c := range []struct {
-		cut  time.Duration
-		drop bool
+		cut     time.Duration
+		discard bool
 	}{{0, true}, {time.Nanosecond, false}, {-1, false}} {
-		b := start(t, canvas.Props{CutDrop: c.cut}, hotty.Version)
+		b := start(t, canvas.Props{DiscardCut: c.cut}, hotty.Version)
 		f0, err := b.h.TouchDragStartStep("t", "pad", 1, 1, 10, 10)
 		if err != nil {
 			t.Fatal(err)
@@ -268,10 +270,10 @@ func TestCanvasGestureCutsStroke(t *testing.T) {
 		time.Sleep(time.Millisecond)
 		b.h.UsePointer(hotty.PointerTouch)
 		x, y := at(20, 20)
-		b.do(b.h.TouchDragMoveStep(f0, "pad", 2, 1, 20, 20), b.h.GestureStart("t", "pad", hotty.Gesture{C: 2, R: 1, X: x, Y: y, Fingers: 2}))
-		b.want("finger=0 touch button=0 start=true end=false drop=false at=10,10",
-			"finger=0 touch button=0 start=false end=false drop=false at=20,20",
-			fmt.Sprintf("finger=0 touch button=0 start=false end=true drop=%v at=20,20", c.drop))
+		b.do(b.h.TouchDragMoveStep(f0, "pad", 2, 1, 20, 20), b.h.GestureStart("t", "pad", hotty.Gesture{Col: 2, Row: 1, X: x, Y: y, Fingers: 2}))
+		b.want("finger=0 touch button=0 start=true end=false discard=false at=10,10",
+			"finger=0 touch button=0 start=false end=false discard=false at=20,20",
+			fmt.Sprintf("finger=0 touch button=0 start=false end=true discard=%v at=20,20", c.discard))
 	}
 }
 
@@ -283,8 +285,8 @@ func TestCanvasHand(t *testing.T) {
 	b.camera(30, 20, 1)
 	b.h.UsePointer(hotty.PointerPen)
 	b.do(b.h.DragStartStep("t", "pad", 1, 1, 30, 20), b.h.DragEnd("pad", 1, 1))
-	b.want("finger=-1 pen button=0 start=true end=false drop=false at=0,0",
-		"finger=-1 pen button=0 start=false end=true drop=false at=0,0")
+	b.want("finger=-1 pen button=0 start=true end=false discard=false at=0,0",
+		"finger=-1 pen button=0 start=false end=true discard=false at=0,0")
 }
 
 // In a 0.9 session there is no wheel and no gesture: the canvas draws and
@@ -303,12 +305,44 @@ func TestCanvas09(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.do(b.h.TouchDragEnd(f, "pad", 1, 1))
-	b.want("finger=-1  button=0 start=true end=false drop=false at=10,10",
-		"finger=-1  button=0 start=false end=true drop=false at=10,10")
+	b.want("finger=-1  button=0 start=true end=false discard=false at=10,10",
+		"finger=-1  button=0 start=false end=true discard=false at=10,10")
 	b.do(b.h.DragStartButtonStep("t", "pad", hotty.ButtonMiddle, 1, 1, 10, 10), b.h.DragMoveStep("pad", 2, 2, 30, 40), b.h.DragEnd("pad", 2, 2))
 	b.camera(20, 30, 1)
 	b.do(b.key("0"), b.key("="))
 	b.camera(360-360*1.25, 216-216*1.25, 1.25)
 	b.do(b.key("-"))
 	b.camera(0, 0, 1)
+}
+
+// Each of the tool's calls carries the modifier keys held then: Shift
+// going down mid-stroke is seen at the next move.
+func TestCanvasModsPerCall(t *testing.T) {
+	b := start(t, canvas.Props{}, hotty.Version)
+	b.do(b.h.DragStartStep("t", "pad", 1, 1, 10, 10), b.h.DragMoveStep("pad", 2, 1, 20, 10, "shift"), b.h.DragEndStep("pad", 2, 1, 20, 10))
+	if want := []int{0, hotty.ModShift, 0}; !slices.Equal(b.mods, want) {
+		t.Fatalf("mods %v, want %v", b.mods, want)
+	}
+}
+
+// SetCamera keeps the zoom within the last render's bounds, and ZoomBy
+// zooms about the canvas's centre within them, as + and - do.
+func TestCanvasSetCameraZoomBy(t *testing.T) {
+	var st canvas.State
+	st.SetCamera(canvas.Camera{X: 5, Zoom: 100})
+	if c := st.Camera(); c.Zoom != 8 || c.X != 5 {
+		t.Fatalf("before a render, %+v, want the default MaxZoom 8", c)
+	}
+	b := start(t, canvas.Props{MinZoom: 0.5, MaxZoom: 2}, hotty.Version)
+	b.st.SetCamera(canvas.Camera{X: 1, Y: 2, Zoom: 3})
+	b.camera(1, 2, 2)
+	b.st.SetCamera(canvas.Camera{Zoom: 0.1})
+	b.camera(0, 0, 0.5)
+	b.st.Home()
+	b.st.ZoomBy(1.25)
+	b.camera(360-360*1.25, 216-216*1.25, 1.25)
+	b.st.ZoomBy(10)
+	b.camera(360-360*2, 216-216*2, 2)
+	b.st.ZoomBy(0)
+	b.camera(360-360*2, 216-216*2, 2)
 }

@@ -522,10 +522,7 @@ func (s *Surface) dragged(e hotty.Event) bool {
 	if e.Drag != nil {
 		d.Drag = *e.Drag
 	}
-	finger := -1
-	if e.Finger != nil {
-		finger = *e.Finger
-	}
+	finger := e.Finger
 	i := slices.IndexFunc(s.drags, func(g dragging) bool { return g.finger == finger })
 	switch e.Kind {
 	case hotty.EventDragStart:

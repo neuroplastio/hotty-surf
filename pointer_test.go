@@ -12,21 +12,14 @@ import (
 	"neuroplast.io/hotty-surf/internal/core/rt"
 )
 
-func fingerOf(f *int) string {
-	if f == nil {
-		return "-"
-	}
-	return fmt.Sprint(*f)
-}
-
 // Two fingers drag one element at once, each a drag of its own, told
-// apart by its finger; the mouse's drag has none. Each call carries the
+// apart by its finger; the mouse's drag has -1. Each call carries the
 // kind of pointer its start said (SPEC §9.1).
 func TestDragByFinger(t *testing.T) {
 	var heard []string
 	v := view(func(ctx context.Context, w io.Writer, on func(string, ...surf.Handler) string) {
 		fmt.Fprintf(w, `<div style="touch-action: none"%s>board</div>`, on("board", surf.Drag(func(d surf.DragEvent) {
-			heard = append(heard, fmt.Sprintf("finger=%s %s start=%v end=%v cut=%v c=%d", fingerOf(d.Finger), d.Pointer, d.Start, d.End, d.Cut, d.Col))
+			heard = append(heard, fmt.Sprintf("finger=%d %s start=%v end=%v cut=%v c=%d", d.Finger, d.Pointer, d.Start, d.End, d.Cut, d.Col))
 		})))
 	})
 	r := startHost(t, surf.New("t", v, ""))
@@ -54,8 +47,8 @@ func TestDragByFinger(t *testing.T) {
 		"finger=0 touch start=false end=true cut=false c=2",
 		"finger=1 touch start=false end=false cut=false c=6",
 		"finger=1 touch start=false end=true cut=false c=7",
-		"finger=- mouse start=true end=false cut=false c=3",
-		"finger=- mouse start=false end=true cut=false c=3",
+		"finger=-1 mouse start=true end=false cut=false c=3",
+		"finger=-1 mouse start=false end=true cut=false c=3",
 	}
 	if !slices.Equal(heard, want) {
 		t.Fatalf("heard\n%q\nwant\n%q", heard, want)
@@ -70,10 +63,10 @@ func TestGesture(t *testing.T) {
 	v := view(func(ctx context.Context, w io.Writer, on func(string, ...surf.Handler) string) {
 		fmt.Fprintf(w, `<div style="touch-action: none" data-steps="8 4"%s>map</div>`, on("map",
 			surf.Drag(func(d surf.DragEvent) {
-				heard = append(heard, fmt.Sprintf("drag finger=%s end=%v cut=%v", fingerOf(d.Finger), d.End, d.Cut))
+				heard = append(heard, fmt.Sprintf("drag finger=%d end=%v cut=%v", d.Finger, d.End, d.Cut))
 			}),
 			surf.Gesture(func(g surf.GestureEvent) {
-				heard = append(heard, fmt.Sprintf("gesture start=%v end=%v %s mods=%d scale=%g x=%d fingers=%d", g.Start, g.End, g.Pointer, g.Mods, g.Scale, *g.X, g.Fingers))
+				heard = append(heard, fmt.Sprintf("gesture start=%v end=%v %s mods=%d scale=%g x=%d fingers=%d", g.Start, g.End, g.Pointer, g.Mods, g.Scale, g.X, g.Fingers))
 			})))
 	})
 	r := startHost(t, surf.New("t", v, ""))
@@ -85,13 +78,11 @@ func TestGesture(t *testing.T) {
 	}
 	r.settle()
 	r.h.UsePointer(hotty.PointerTouch)
-	x := 2
-	if err := r.h.GestureStart("t", "map", hotty.Gesture{C: 2, R: 1, X: &x, Fingers: 2}, "ctrl"); err != nil {
+	if err := r.h.GestureStart("t", "map", hotty.Gesture{Col: 2, Row: 1, X: 2, Fingers: 2}, "ctrl"); err != nil {
 		t.Fatal(err)
 	}
-	x = 3
-	_ = r.h.GestureChange(hotty.Gesture{C: 3, R: 1, X: &x, Scale: 2, Fingers: 2})
-	_ = r.h.GestureEnd(hotty.Gesture{C: 3, R: 1, X: &x, Scale: 2.5, Fingers: 2})
+	_ = r.h.GestureChange(hotty.Gesture{Col: 3, Row: 1, X: 3, Scale: 2, Fingers: 2})
+	_ = r.h.GestureEnd(hotty.Gesture{Col: 3, Row: 1, X: 3, Scale: 2.5, Fingers: 2})
 	r.settle()
 	want := []string{
 		"drag finger=0 end=false cut=false",
@@ -111,15 +102,15 @@ func TestWheel(t *testing.T) {
 	var heard []string
 	v := view(func(ctx context.Context, w io.Writer, on func(string, ...surf.Handler) string) {
 		fmt.Fprintf(w, `<div%s><p id="in">in</p></div>`, on("map", surf.Wheel(func(e surf.WheelEvent) {
-			heard = append(heard, fmt.Sprintf("dx=%g dy=%g precise=%v mods=%d c=%d", e.DX, e.DY, e.Precise, e.Mods, e.C))
+			heard = append(heard, fmt.Sprintf("dx=%g dy=%g precise=%v mods=%d c=%d", e.DX, e.DY, e.Precise, e.Mods, e.Col))
 		})))
 	})
 	r := startHost(t, surf.New("t", v, ""))
 	if on, _ := r.h.Surface("t").Attr("map", "data-on"); on != "wheel" {
 		t.Fatalf("data-on %q, want wheel", on)
 	}
-	_ = r.h.Wheel("t", "in", hotty.Wheel{DY: 100, C: 4})
-	_ = r.h.Wheel("t", "map", hotty.Wheel{DX: -3, DY: 1.5, Precise: true, C: 5}, "ctrl")
+	_ = r.h.Wheel("t", "in", hotty.Wheel{DY: 100, Col: 4})
+	_ = r.h.Wheel("t", "map", hotty.Wheel{DX: -3, DY: 1.5, Precise: true, Col: 5}, "ctrl")
 	r.settle()
 	want := []string{"dx=0 dy=100 precise=false mods=0 c=4", "dx=-3 dy=1.5 precise=true mods=4 c=5"}
 	if !slices.Equal(heard, want) {
