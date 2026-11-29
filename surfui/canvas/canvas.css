@@ -1,0 +1,5 @@
+/* The app's drawing, panned and zoomed by the canvas: a finger draws or pans here, so the host pans nothing. */
+[data-hotty-canvas] { position:relative; display:block; width:100%; height:100%; overflow:hidden; touch-action:none; cursor:crosshair; }
+[data-hotty-canvas][data-hand] { cursor:grab; }
+[data-hotty-canvas]:focus { outline:none; }
+[data-hotty-canvas] > svg { position:absolute; left:0; top:0; display:block; pointer-events:none; }

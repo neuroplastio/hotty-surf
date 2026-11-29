@@ -87,13 +87,13 @@ Edit the tsv, then run the script; don't edit this page.
 
 ## The counts
 
-Of 38 components:
+Of 39 components:
 
-- **markup:** 9 jinja, 28 css, 1 hand.
-- **behaviour:** 11 scripts translated (`accordion.js`, `combobox.js`, `command.js`, `drawer.js`, `dropdown-menu.js`, `popover.js`, `range.js`, `select.js`, `sidebar.js`, `tabs.js`, `toast.js`); 2 components by hand (chart, dialog); 25 with none.
-- **browser:** 17 components rely on a browser feature.
-- **status:** 35 done, 1 port, 2 new, 0 waits.
-- **tests:** render 1, spec 27, differential 2, keys-cells 21.
+- **markup:** 9 jinja, 28 css, 2 hand.
+- **behaviour:** 11 scripts translated (`accordion.js`, `combobox.js`, `command.js`, `drawer.js`, `dropdown-menu.js`, `popover.js`, `range.js`, `select.js`, `sidebar.js`, `tabs.js`, `toast.js`); 3 components by hand (canvas, chart, dialog); 25 with none.
+- **browser:** 18 components rely on a browser feature.
+- **status:** 35 done, 1 port, 3 new, 0 waits.
+- **tests:** render 1, spec 28, differential 2, keys-cells 21.
 
 ## The components
 
@@ -106,6 +106,7 @@ Of 38 components:
 | breadcrumb | css | - | - | - | `breadcrumb/default` | `spec` | done | migrated to ui/breadcrumb; its links are hyperlinks, the terminal's (SPEC §9) |
 | button | css | - | - | - | `button/default` | `spec`, `keys-cells` | done | migrated to ui/button; sizes: ui.Size (XSmall…Large) and IconOnly |
 | button-group | css | - | - | - | `button-group/default` | `spec`, `keys-cells` | done | migrated to ui/buttongroup; horizontal, vertical, separator |
+| canvas | hand | hand | `<svg>` | - | `canvas/scribble` | `spec` | new | not Basecoat's: a pan and zoom view over the app's SVG, on hotty 0.10's fingers, gestures and wheel; its names wait for a pack |
 | card | css | - | - | - | `card/default` | `spec` | done | migrated to ui/card; default, small, and stat cards |
 | chart | hand | hand | `<canvas>`, `Chart.js` | - | `chart/default` | `spec` | done | migrated to ui/chart |
 | checkbox | css | - | `<input type=checkbox>` | - | `checkbox/default` | `spec`, `keys-cells` | done | migrated to ui/checkbox; MDI glyphs in TUI, [ ]/[x] in ANSI/Plain |

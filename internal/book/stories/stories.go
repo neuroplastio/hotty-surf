@@ -26,6 +26,8 @@ import (
 	buttonstory "neuroplast.io/hotty-surf/surfui/button/story"
 	"neuroplast.io/hotty-surf/surfui/buttongroup"
 	buttongroupstory "neuroplast.io/hotty-surf/surfui/buttongroup/story"
+	"neuroplast.io/hotty-surf/surfui/canvas"
+	canvasstory "neuroplast.io/hotty-surf/surfui/canvas/story"
 	"neuroplast.io/hotty-surf/surfui/card"
 	cardstory "neuroplast.io/hotty-surf/surfui/card/story"
 	"neuroplast.io/hotty-surf/surfui/chart"
@@ -107,6 +109,7 @@ func Registry() *surfui.Registry {
 		breadcrumb.Register,
 		button.Register,
 		buttongroup.Register,
+		canvas.Register,
 		card.Register,
 		chart.Register,
 		checkbox.Register,
@@ -160,6 +163,7 @@ var reg = story.NewRegistry().Register(
 	breadcrumbstory.Register,
 	buttonstory.Register,
 	buttongroupstory.Register,
+	canvasstory.Register,
 	cardstory.Register,
 	chartstory.Register,
 	checkboxstory.Register,

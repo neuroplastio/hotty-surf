@@ -1,0 +1,501 @@
+// Package canvas is hotty-surf's self-contained Canvas component: a view
+// that pans and zooms over the app's own drawing, an SVG the app writes as
+// its children, with the wheel, a touchpad, fingers and the mouse's
+// buttons taken as a whiteboard or a map takes them (SPEC §9.1, §9.8,
+// §9.9). The app's tool (a pen, an eraser) hears its drags in the
+// drawing's units.
+package canvas
+
+import (
+	"context"
+	_ "embed"
+	"math"
+	"strconv"
+	"time"
+
+	"neuroplast.io/hotty-go"
+
+	"neuroplast.io/hotty-surf"
+	"neuroplast.io/hotty-surf/internal/core/rt"
+	"neuroplast.io/hotty-surf/surfui"
+	"neuroplast.io/hotty-surf/surfui/util"
+)
+
+//go:embed canvas.css
+var css string
+
+// Register registers canvas's CSS with r.
+func Register(r *surfui.Registry) { r.CSS("canvas", css) }
+
+// Props configures a Canvas. Its zero value takes the defaults each field
+// names.
+type Props struct {
+	// ID is the canvas's element id; it is required.
+	ID    string
+	Class string
+	// Sensitivity multiplies a touchpad's gestures: its two-finger scroll,
+	// which pans, and its pinch's zoom and the move of its centre. Fingers
+	// on a touchscreen stay under the fingers, whatever it is. 0 is 2; a
+	// toolbar offers 1, 1.5, 2 and 3.
+	Sensitivity float64
+	// MinZoom and MaxZoom bound the zoom; 0 is 0.1 and 8.
+	MinZoom, MaxZoom float64
+	// Hand makes the mouse's left button and one finger pan, a hand tool,
+	// where they are otherwise the app's tool. A pen is the tool either
+	// way, and the middle button always pans.
+	Hand bool
+	// RightButton gives the mouse's right button to the tool as a drag
+	// (Drag.Button 2, a whiteboard's eraser), where it otherwise opens
+	// what a context menu would.
+	RightButton bool
+	// CutDrop is how soon after it began a drag the host cuts short
+	// (a second finger landing for a pinch) reaches OnTool with Drop: a
+	// stroke so short is the first finger of the pinch, not a mark. 0 is
+	// 400ms; a negative one drops none.
+	CutDrop time.Duration
+	// OnTool hears the tool's drags: the left button, a pen, and each
+	// finger, unless Hand pans with them, the right button with
+	// RightButton, and the buttons past forward.
+	OnTool func(Drag)
+	// OnAuxClick hears the mouse's other buttons clicked on the canvas
+	// without a drag: back and forward, say, for undo and redo.
+	OnAuxClick func(surf.AuxEvent)
+}
+
+// A Drag is a drag of the app's tool, in the drawing's units: a point of
+// the drawing is drawn at Camera's X + x·Zoom, Y + y·Zoom in the canvas.
+// Each pointer is a drag of its own, so two fingers draw two strokes.
+type Drag struct {
+	// Start is true for its first call and End for its last; both are
+	// false for each move between them.
+	Start, End bool
+	// Drop is true at an End the host cut short sooner than Props.CutDrop
+	// after the Start: what the drag drew is no mark, and the app drops it.
+	Drop bool
+	// Finger is the finger's number (0 for the first down), or -1 for the
+	// mouse's and a pen's drag, and every drag of a 0.9 session: what the
+	// app keys a stroke in progress by.
+	Finger int
+	// Pointer is the kind of pointer (hotty.PointerMouse, PointerPen,
+	// PointerTouch), "" where the host says none (0.9).
+	Pointer string
+	// Button is the DOM button that began it: 0 for the left, a pen and a
+	// finger, 2 for the right (Props.RightButton), 3 and on for back,
+	// forward and the later ones.
+	Button int
+	// Mods is the modifier keys held (hotty.ModShift, etc.).
+	Mods int
+	// X and Y are where the pointer is in the drawing.
+	X, Y float64
+}
+
+// Camera is where the view is: the drawing's origin is at X, Y in the
+// canvas, in CSS pixels, and drawn Zoom times its size.
+type Camera struct {
+	X, Y, Zoom float64
+}
+
+// State holds a Canvas's view and the drags and the gesture under way,
+// across renders. Its zero value is the view at home: the drawing's origin
+// at the canvas's top left, at 100%.
+type State struct {
+	cam   Camera
+	area  hotty.Area
+	grips map[int]*grip
+	pinch *pinch
+}
+
+// Camera is the view as it is now.
+func (st *State) Camera() Camera {
+	c := st.cam
+	if c.Zoom == 0 {
+		c.Zoom = 1
+	}
+	return c
+}
+
+// SetCamera moves the view to c, as the app's own control does; a Zoom
+// that isn't above 0 is 1.
+func (st *State) SetCamera(c Camera) {
+	if !(c.Zoom > 0) || math.IsInf(c.Zoom, 0) {
+		c.Zoom = 1
+	}
+	st.cam = c
+}
+
+// Home puts the view back where its zero value has it: the key 0 on the
+// canvas does it.
+func (st *State) Home() { st.cam = Camera{} }
+
+// View renders a Canvas over the drawing in its children: SVG elements
+// (paths, groups, shapes), in the drawing's units, which the canvas pans
+// and zooms as one with an SVG transform. The canvas takes its size from
+// what holds it (Class sizes it), and has the keyboard once pressed: 0
+// goes home, + or = and - zoom about its centre, and the arrows pan. A
+// surfui.KeyScope around it takes any of them first.
+//
+// The canvas measures itself in cells, as the host lays it out, and in
+// pixels by the host's cell (cellcss, SPEC §4), whose changes it follows:
+// its pointer's steps are pixels, so a canvas sized in whole cells (one
+// that fills its surface) is exact to the pixel.
+func View(st *State, p Props) templ.Component {
+	return canvasMarkup(newView(st, p))
+}
+
+const (
+	defaultSensitivity = 2.0
+	defaultMinZoom     = 0.1
+	defaultMaxZoom     = 8.0
+	defaultCutDrop     = 400 * time.Millisecond
+	// notchZoom is a wheel's notch's zoom per pixel: 100px, a notch, is
+	// about 15%. pinchZoom is a touchpad's pinch's, as Ctrl and the wheel.
+	notchZoom = 0.0015
+	pinchZoom = 0.01
+	keyZoom   = 1.25
+)
+
+// What a pointer's drag does.
+const (
+	doTool = iota
+	doPan
+)
+
+type grip struct {
+	do    int
+	last  [2]float64 // where it was, in the canvas
+	began time.Time
+	d     Drag // its start, for the tool's calls after it
+}
+
+// pinch is a gesture under way: the view at its start, and the fingers'
+// centre then.
+type pinch struct {
+	c0  [2]float64
+	cam Camera
+	k   float64
+}
+
+type view struct {
+	st *State
+	p  Props
+	// w and h are the canvas's size in CSS pixels, and n its steps; 0 until
+	// the host has said where it is.
+	w, h float64
+	n    [2]int
+}
+
+func newView(st *State, p Props) *view {
+	if p.Sensitivity <= 0 || math.IsNaN(p.Sensitivity) || math.IsInf(p.Sensitivity, 0) {
+		p.Sensitivity = defaultSensitivity
+	}
+	if !(p.MinZoom > 0) {
+		p.MinZoom = defaultMinZoom
+	}
+	if !(p.MaxZoom >= p.MinZoom) || math.IsInf(p.MaxZoom, 0) {
+		p.MaxZoom = max(defaultMaxZoom, p.MinZoom)
+	}
+	if p.CutDrop == 0 {
+		p.CutDrop = defaultCutDrop
+	}
+	return &view{st: st, p: p}
+}
+
+// init sizes the canvas from the area the host last reported and the
+// host's cell.
+func (v *view) init(ctx context.Context) {
+	if v.p.ID == "" {
+		rt.Fault(ctx, "canvas.View: ID is required")
+	}
+	if v.st.grips == nil {
+		v.st.grips = map[int]*grip{}
+	}
+	f := rt.From(ctx)
+	if f == nil {
+		return
+	}
+	f.Read("the host's cell size")
+	a, cell := v.st.area, f.CellCSS
+	if a.W <= 0 || a.H <= 0 || cell.W <= 0 || cell.H <= 0 {
+		return
+	}
+	v.w, v.h = float64(a.W)*cell.W, float64(a.H)*cell.H
+	v.n = [2]int{max(1, int(math.Round(v.w))), max(1, int(math.Round(v.h)))}
+}
+
+func (v *view) attrs(ctx context.Context) templ.Attributes {
+	hs := []surf.Handler{
+		surf.Key(v.key, canvasKeys...),
+		surf.Drag(v.drag),
+		surf.Gesture(v.gesture),
+		surf.Wheel(v.wheel),
+		surf.View(func(bool) {}),
+		surf.AuxClick(v.aux),
+	}
+	if v.p.RightButton {
+		hs = append(hs, surf.RightButton())
+	}
+	a := util.KitOn(ctx, v.p.ID, hs...)
+	if f := rt.From(ctx); f != nil {
+		if h := f.Get(v.p.ID); h != nil {
+			h.Area = v.sized
+		}
+	}
+	a["tabindex"] = "0"
+	if v.n[0] > 0 {
+		a["data-steps"] = strconv.Itoa(v.n[0]) + " " + strconv.Itoa(v.n[1])
+	}
+	return a
+}
+
+// sized takes the canvas's area from a view event.
+func (v *view) sized(a hotty.Area) bool {
+	if a == v.st.area {
+		return false
+	}
+	v.st.area = a
+	return true
+}
+
+var canvasKeys = []string{"0", "+", "=", "-", "arrow_left", "arrow_right", "arrow_up", "arrow_down"}
+
+func (v *view) key(k string) bool {
+	c := v.st.Camera()
+	mid := [2]float64{v.w / 2, v.h / 2}
+	step := max(v.w, v.h) / 8
+	if step == 0 {
+		step = 64
+	}
+	switch k {
+	case "0":
+		v.st.Home()
+	case "+", "=":
+		v.zoomAt(mid, c.Zoom*keyZoom)
+	case "-":
+		v.zoomAt(mid, c.Zoom/keyZoom)
+	case "arrow_left":
+		v.panBy(step, 0)
+	case "arrow_right":
+		v.panBy(-step, 0)
+	case "arrow_up":
+		v.panBy(0, step)
+	case "arrow_down":
+		v.panBy(0, -step)
+	default:
+		return false
+	}
+	return true
+}
+
+// at is the canvas's point at step x, y.
+func (v *view) at(x, y int) [2]float64 {
+	return [2]float64{float64(x) / float64(v.n[0]) * v.w, float64(y) / float64(v.n[1]) * v.h}
+}
+
+// drawing is the drawing's point at the canvas's point s.
+func (v *view) drawing(s [2]float64) (float64, float64) {
+	c := v.st.Camera()
+	return (s[0] - c.X) / c.Zoom, (s[1] - c.Y) / c.Zoom
+}
+
+func (v *view) clampZoom(z float64) float64 {
+	return math.Max(v.p.MinZoom, math.Min(v.p.MaxZoom, z))
+}
+
+// zoomAt sets the zoom, keeping the drawing's point at s where it is.
+func (v *view) zoomAt(s [2]float64, z float64) {
+	if math.IsNaN(z) {
+		return
+	}
+	z = v.clampZoom(z)
+	x, y := v.drawing(s)
+	v.st.cam = Camera{X: s[0] - x*z, Y: s[1] - y*z, Zoom: z}
+}
+
+func (v *view) panBy(dx, dy float64) {
+	c := v.st.Camera()
+	c.X, c.Y = c.X+dx, c.Y+dy
+	v.st.cam = c
+}
+
+func (v *view) wheel(w surf.WheelEvent) {
+	if v.n[0] == 0 || w.X == nil || w.Y == nil {
+		return
+	}
+	s, z, k := v.at(*w.X, *w.Y), v.st.Camera().Zoom, v.p.Sensitivity
+	switch {
+	case w.Mods&(hotty.ModCtrl|hotty.ModSuper) != 0:
+		// A touchpad's pinch, as a browser reports it, or a zoom asked for.
+		if !w.Precise {
+			k = 1
+		}
+		v.zoomAt(s, z*math.Exp(-w.DY*pinchZoom*k))
+	case w.Precise:
+		// A touchpad's two fingers.
+		v.panBy(-w.DX*k, -w.DY*k)
+	case w.Mods&hotty.ModShift != 0:
+		// Shift and a wheel: across.
+		dx := w.DX
+		if dx == 0 {
+			dx = w.DY
+		}
+		v.panBy(-dx, 0)
+	default:
+		// A wheel's notches zoom about the pointer.
+		v.zoomAt(s, z*math.Exp(-w.DY*notchZoom))
+	}
+}
+
+func (v *view) gesture(g surf.GestureEvent) {
+	if g.End {
+		v.st.pinch = nil
+		return
+	}
+	if v.n[0] == 0 || g.X == nil || g.Y == nil {
+		return
+	}
+	s := v.at(*g.X, *g.Y)
+	if g.Start {
+		k := v.p.Sensitivity
+		if g.Pointer == hotty.PointerTouch {
+			k = 1
+		}
+		v.st.pinch = &pinch{c0: s, cam: v.st.Camera(), k: k}
+		return
+	}
+	pc := v.st.pinch
+	if pc == nil {
+		return
+	}
+	scale := g.Scale
+	if !(scale > 0) {
+		scale = 1
+	}
+	// The sensitivity scales the pinch's zoom and how far its centre has
+	// moved; the drawing's point under the centre at the start is under
+	// the centre now.
+	c := [2]float64{pc.c0[0] + (s[0]-pc.c0[0])*pc.k, pc.c0[1] + (s[1]-pc.c0[1])*pc.k}
+	z := v.clampZoom(pc.cam.Zoom * math.Pow(scale, pc.k))
+	x, y := (pc.c0[0]-pc.cam.X)/pc.cam.Zoom, (pc.c0[1]-pc.cam.Y)/pc.cam.Zoom
+	v.st.cam = Camera{X: c[0] - x*z, Y: c[1] - y*z, Zoom: z}
+}
+
+func (v *view) drag(d surf.DragEvent) {
+	key := -1
+	if d.Finger != nil {
+		key = *d.Finger
+	}
+	has := v.n[0] > 0 && d.HasX && d.HasY
+	var s [2]float64
+	if has {
+		s = v.at(d.X, d.Y)
+	}
+	switch {
+	case d.Start:
+		if old := v.st.grips[key]; old != nil {
+			v.end(key, old, true)
+		}
+		if has {
+			v.start(key, d, s)
+		}
+	case d.End:
+		if g := v.st.grips[key]; g != nil {
+			// The tool hears where it ends in its End; a pan moves there.
+			if has && g.do == doPan {
+				v.move(g, s)
+			} else if has {
+				g.last = s
+			}
+			v.end(key, g, d.Cut)
+		}
+	case has:
+		if g := v.st.grips[key]; g != nil {
+			v.move(g, s)
+		}
+	}
+}
+
+func (v *view) start(key int, d surf.DragEvent, s [2]float64) {
+	g := &grip{last: s, began: time.Now()}
+	switch {
+	case d.Button == hotty.ButtonMiddle:
+		g.do = doPan
+	case d.Button == hotty.ButtonPrimary && v.p.Hand && d.Pointer != hotty.PointerPen:
+		g.do = doPan
+	}
+	v.st.grips[key] = g
+	if g.do != doTool {
+		return
+	}
+	g.d = Drag{Finger: key, Pointer: d.Pointer, Button: d.Button, Mods: d.Mods}
+	t := g.d
+	t.Start = true
+	t.X, t.Y = v.drawing(s)
+	v.tool(t)
+}
+
+func (v *view) move(g *grip, s [2]float64) {
+	switch g.do {
+	case doPan:
+		v.panBy(s[0]-g.last[0], s[1]-g.last[1])
+	case doTool:
+		t := g.d
+		t.X, t.Y = v.drawing(s)
+		v.tool(t)
+	}
+	g.last = s
+}
+
+func (v *view) end(key int, g *grip, cut bool) {
+	delete(v.st.grips, key)
+	if g.do != doTool {
+		return
+	}
+	t := g.d
+	t.End = true
+	t.Drop = cut && v.p.CutDrop > 0 && time.Since(g.began) < v.p.CutDrop
+	t.X, t.Y = v.drawing(g.last)
+	v.tool(t)
+}
+
+func (v *view) tool(t Drag) {
+	if v.p.OnTool != nil {
+		v.p.OnTool(t)
+	}
+}
+
+func (v *view) aux(a surf.AuxEvent) {
+	if v.p.OnAuxClick != nil {
+		v.p.OnAuxClick(a)
+	}
+}
+
+// transform is the camera as an SVG transform.
+func (v *view) transform() string {
+	c := v.st.Camera()
+	return "translate(" + num(c.X, 1) + " " + num(c.Y, 1) + ") scale(" + num(c.Zoom, 4) + ")"
+}
+
+func num(x float64, places int) string {
+	p := math.Pow(10, float64(places))
+	return strconv.FormatFloat(math.Round(x*p)/p, 'f', -1, 64)
+}
+
+templ canvasMarkup(v *view) {
+	{{ v.init(ctx) }}
+	<div
+		data-hotty-canvas=""
+		if v.p.Class != "" {
+			class={ v.p.Class }
+		}
+		if v.p.Hand {
+			data-hand=""
+		}
+		{ v.attrs(ctx)... }
+	>
+		<svg width="100%" height="100%">
+			<g transform={ v.transform() }>
+				{ children... }
+			</g>
+		</svg>
+	</div>
+}
