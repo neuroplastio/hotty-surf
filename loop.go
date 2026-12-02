@@ -111,6 +111,10 @@ func (s *Surface) send() error {
 	if s.prev == nil || s.out == nil {
 		return nil
 	}
+	if s.holding {
+		s.held = true
+		return nil
+	}
 	f, same, err := s.paint()
 	if err != nil {
 		return err

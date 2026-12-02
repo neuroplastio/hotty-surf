@@ -71,7 +71,7 @@ func host(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan 
 		// At the top-left, not the cursor: Place leaves the cursor below the
 		// surface, on the last row, so placing again at a resize would put the
 		// surface's top there and show one row of it.
-		if err := t.Send(hotty.PlaceAt(name, 0, 0, hotty.Placement{Cols: z.Cols, Rows: z.Rows, Press: hotty.On, Hover: hotty.On})); err != nil {
+		if err := t.Send(hotty.PlaceAt(name, 0, 0, hotty.Placement{Cols: z.Cols, Rows: z.Rows, Press: hotty.On, Hover: hotty.On, Pace: hotty.On})); err != nil {
 			return err
 		}
 		didPlace(s, z.Cols, z.Rows)
@@ -95,6 +95,8 @@ func host(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan 
 		t.Fence(context.Background())
 	}()
 	events := t.Events(ctx)
+	// a read's events, kept from one read to the next
+	var batch []hotty.Event
 	for {
 		select {
 		case <-ctx.Done():
@@ -111,13 +113,42 @@ func host(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan 
 			if !ok {
 				return nil
 			}
-			switch ev := ev.(type) {
-			case hottyterm.Message:
-				if e, ok := hotty.EventOf(ev.Message); ok {
-					if err := s.Event(e); err != nil {
-						return err
+			// The surface is paced (SPEC §9.10): every event that has come
+			// in is read together, rendered once and answered once. Term
+			// counted them as it handed them out, so what the surface
+			// sends answers them; if it sends nothing, Ready does.
+			batch = batch[:0]
+			for ev != nil {
+				m, isMsg := ev.(hottyterm.Message)
+				if !isMsg {
+					break
+				}
+				e, isEv := hotty.EventOf(m.Message)
+				if !isEv {
+					break
+				}
+				batch = append(batch, e)
+				ev = nil
+				select {
+				case next, more := <-events:
+					if more {
+						ev = next
 					}
-				} else if r, ok := hotty.ReplyOf(ev.Message); ok && !r.OK && r.Surface == name && r.Re == "delta" {
+				default:
+				}
+			}
+			if len(batch) > 0 {
+				if err := s.Events(batch); err != nil {
+					return err
+				}
+				if err := t.Ready(); err != nil {
+					return err
+				}
+			}
+			switch ev := ev.(type) {
+			case nil:
+			case hottyterm.Message:
+				if r, ok := hotty.ReplyOf(ev.Message); ok && !r.OK && r.Surface == name && r.Re == "delta" {
 					// The host refused a delta: what it has is no longer
 					// what the surface thinks, so it gets the document.
 					if err := show(); err != nil {

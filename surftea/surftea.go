@@ -275,7 +275,8 @@ func (h *Host) document() string {
 
 // Place puts the surface at r, the screen's cells it covers, and returns its
 // entry for the Session's Layout, with Press and Hover on, as the surface's
-// Outside and Hover handlers need (surf.Surface.Attach), and the host
+// Outside and Hover handlers need (surf.Surface.Attach), paced (SPEC
+// §9.10: the Session answers what the program read at its Flush), and the host
 // scrolling the document both ways, as run.App has it. A program calls it
 // in every Update, as it calls the Session's Layout, so that the surface
 // shows once the Session is ready and comes back after a RelayoutMsg. A
@@ -295,7 +296,7 @@ func (h *Host) Place(r hottytea.Rect) hottytea.Surface {
 			h.settle()
 		}
 	}
-	return hottytea.Surface{Name: h.name, Rect: r, Press: true, Hover: true, Scroll: scroll, Doc: h.document}
+	return hottytea.Surface{Name: h.name, Rect: r, Press: true, Hover: true, Pace: true, Scroll: scroll, Doc: h.document}
 }
 
 // cellsOut is the surface's writer in surftui. The Screen's refusal is a

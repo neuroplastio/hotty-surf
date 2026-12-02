@@ -27,6 +27,11 @@ import (
 // one goroutine, the driver's. [Surface.Do] and [Surface.Pending] may be
 // called from any goroutine.
 type Surface struct {
+	// holding is true while Events runs a held kind's handlers (paced.go),
+	// and held once one of them changed something: the run sends once,
+	// after its last.
+	holding, held bool
+
 	name string
 	view templ.Component
 	css  string
