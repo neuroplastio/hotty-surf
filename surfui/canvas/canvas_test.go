@@ -395,7 +395,9 @@ func TestCanvasHover(t *testing.T) {
 // takes, nor one while a finger draws, which it would cut short.
 func TestCanvasTap(t *testing.T) {
 	tap := func(b *board, x, y int) error {
-		return b.h.Emit("t", hotty.EventClick, "pad", map[string]any{"pointer": hotty.PointerTouch, "x": x, "y": y})
+		b.h.UsePointer(hotty.PointerTouch)
+		defer b.h.UsePointer(hotty.PointerMouse)
+		return b.h.ClickStep("t", "pad", x, y)
 	}
 	b := start(t, canvas.Props{Taps: true}, hotty.Version)
 	if on := b.attr("data-on"); !strings.Contains(on, "click") {
@@ -421,7 +423,7 @@ func TestCanvasTap(t *testing.T) {
 		"finger=0 touch button=0 start=false end=false discard=false at=20,30",
 		"finger=0 touch button=0 start=false end=true discard=false at=20,30")
 	// a mouse's click with a step is a drag's, never a tap
-	b.do(b.h.Emit("t", hotty.EventClick, "pad", map[string]any{"pointer": hotty.PointerMouse, "x": 5, "y": 5}))
+	b.do(b.h.ClickStep("t", "pad", 5, 5))
 	b.want()
 
 	b = start(t, canvas.Props{Taps: true, Hand: true}, hotty.Version)
@@ -439,9 +441,9 @@ func TestCanvasMenu(t *testing.T) {
 	}
 	b.st.SetCamera(canvas.Camera{X: 20, Y: 10, Zoom: 2})
 	b.do(b.s.Update())
-	b.do(b.h.Emit("t", hotty.EventContextMenu, "pad", map[string]any{"c": 13, "r": 3, "x": 120, "y": 60, "pointer": "mouse", "mods": hotty.ModShift}),
-		b.h.Emit("t", hotty.EventContextMenu, "pad", map[string]any{}))
-	want := []canvas.Menu{{X: 50, Y: 25, Has: true, Mods: hotty.ModShift, Pointer: "mouse"}, {}}
+	b.do(b.h.ContextMenuStep("t", "pad", 13, 3, 120, 60, "ctrl"),
+		b.h.Emit("t", hotty.EventContextMenu, "pad", map[string]any{})) // the menu key: no place
+	want := []canvas.Menu{{X: 50, Y: 25, Has: true, Mods: hotty.ModCtrl, Pointer: "mouse"}, {}}
 	if !slices.Equal(heard, want) {
 		t.Fatalf("heard %+v, want %+v", heard, want)
 	}

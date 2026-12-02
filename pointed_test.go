@@ -29,23 +29,20 @@ func TestPointedSteps(t *testing.T) {
 				})))
 	})
 	p := newPaced(t, v)
-	// The test host measures steps only for drags and moves: the test
-	// says them.
-	for _, e := range []struct {
-		kind   string
-		detail map[string]any
-	}{
-		{hotty.EventContextMenu, map[string]any{"c": 3, "r": 2, "pointer": "mouse", "x": 30, "y": 20}},
-		{hotty.EventClick, map[string]any{"pointer": "touch", "x": 120, "y": 60, "count": 2}},
-		{hotty.EventAuxClick, map[string]any{"button": 1, "x": 7, "y": 8}},
-	} {
-		if err := p.h.Emit("t", e.kind, "pad", e.detail); err != nil {
+	do := func(err error) {
+		t.Helper()
+		if err != nil {
 			t.Fatal(err)
 		}
 		p.read()
 		p.read()
 	}
-	want := "menu pad mouse true|click pad 2 touch true 120,60|aux 1 true 7,8"
+	do(p.h.ContextMenuStep("t", "pad", 3, 2, 30, 20))
+	p.h.UsePointer(hotty.PointerTouch)
+	do(p.h.ClickStep("t", "pad", 120, 60))
+	p.h.UsePointer(hotty.PointerMouse)
+	do(p.h.AuxClickStep("t", "pad", 1, 0, 0, 7, 8))
+	want := "menu pad mouse true|click pad 1 touch true 120,60|aux 1 true 7,8"
 	if got := strings.Join(heard, "|"); got != want {
 		t.Fatalf("heard %q, want %q", got, want)
 	}

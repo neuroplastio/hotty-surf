@@ -310,11 +310,11 @@ func (r *Rig) AuxClick(sel string, button int) {
 }
 
 // The pointed events below say where in an element with data-steps the
-// pointer was (SPEC §9, Steps; §9.4). The test host measures steps only
-// for drags, so these send the event as a host would, at the step given.
+// pointer was (SPEC §9, Steps; §9.4).
 
 // pointed sends the one element matching sel the event kind, with the
-// step x, y and the detail's other fields.
+// step x, y and the detail's other fields, as a host would: the test host
+// moves the pointer with no button held only onto a cell, with no step.
 func (r *Rig) pointed(sel, kind string, x, y int, detail map[string]any) {
 	r.t.Helper()
 	detail["x"], detail["y"] = x, y
@@ -345,22 +345,30 @@ func (r *Rig) MoveOut(sel string) {
 // y: its surf.ClickAt hears where.
 func (r *Rig) ClickAt(sel string, x, y int) {
 	r.t.Helper()
-	r.pointed(sel, hotty.EventClick, x, y, map[string]any{"pointer": hotty.PointerMouse})
+	if err := r.host.ClickStep(r.s.Name(), attr(r.One(sel), "id"), x, y); err != nil && !errors.Is(err, hottytest.ErrNoReport) {
+		r.t.Fatalf("surftest: click %s at %d,%d: %v", sel, x, y, err)
+	}
+	r.settle()
 }
 
 // Tap taps a finger on the one element matching sel at its step x, y: a
 // touch that lifts before it drags, a click with its step, as a canvas
-// with Taps hears it.
+// with Taps hears it. The user points with the mouse again after it.
 func (r *Rig) Tap(sel string, x, y int) {
 	r.t.Helper()
-	r.pointed(sel, hotty.EventClick, x, y, map[string]any{"pointer": hotty.PointerTouch})
+	r.host.UsePointer(hotty.PointerTouch)
+	defer r.host.UsePointer(hotty.PointerMouse)
+	r.ClickAt(sel, x, y)
 }
 
 // ContextMenuAt right clicks the one element matching sel at its step x,
 // y: its surf.ContextMenu hears where.
 func (r *Rig) ContextMenuAt(sel string, x, y int) {
 	r.t.Helper()
-	r.pointed(sel, hotty.EventContextMenu, x, y, map[string]any{"c": 0, "r": 0, "pointer": hotty.PointerMouse})
+	if err := r.host.ContextMenuStep(r.s.Name(), attr(r.One(sel), "id"), 0, 0, x, y); err != nil && !errors.Is(err, hottytest.ErrNoReport) {
+		r.t.Fatalf("surftest: context menu on %s at %d,%d: %v", sel, x, y, err)
+	}
+	r.settle()
 }
 
 // Wheel turns a wheel's notches by dx, dy CSS pixels over the one element
