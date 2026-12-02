@@ -388,3 +388,61 @@ func TestCanvasHover(t *testing.T) {
 		t.Fatalf("a canvas with no OnHover asks for moves: data-on %q", on)
 	}
 }
+
+// With Taps, a tap is a click with its step (SPEC §9, Steps): the tool hears it as a
+// drag of finger 0 that starts and ends there, as a mouse's click is. A
+// drag's own click after its release is no tap, nor is one the hand
+// takes, nor one while a finger draws, which it would cut short.
+func TestCanvasTap(t *testing.T) {
+	tap := func(b *board, x, y int) error {
+		return b.h.Emit("t", hotty.EventClick, "pad", map[string]any{"pointer": hotty.PointerTouch, "x": x, "y": y})
+	}
+	b := start(t, canvas.Props{Taps: true}, hotty.Version)
+	if on := b.attr("data-on"); !strings.Contains(on, "click") {
+		t.Fatalf("data-on %q has no click", on)
+	}
+	b.do(tap(b, 100, 50))
+	b.want("finger=0 touch button=0 start=true end=false discard=false at=100,50",
+		"finger=0 touch button=0 start=false end=true discard=false at=100,50")
+	// a mouse's click on the canvas is a drag, and then the drag's click
+	b.do(b.h.DragStartStep("t", "pad", 1, 1, 10, 10), b.h.DragEndStep("pad", 1, 1, 10, 10))
+	b.want("finger=-1 mouse button=0 start=true end=false discard=false at=10,10",
+		"finger=-1 mouse button=0 start=false end=true discard=false at=10,10")
+	b.do(tap(b, 30, 40))
+	b.want("finger=0 touch button=0 start=true end=false discard=false at=30,40",
+		"finger=0 touch button=0 start=false end=true discard=false at=30,40")
+	// a tap while a finger draws leaves its stroke be
+	f0, err := b.h.TouchDragStartStep("t", "pad", 1, 1, 10, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.do(tap(b, 300, 10), b.h.TouchDragMoveStep(f0, "pad", 2, 2, 20, 30), b.h.TouchDragEnd(f0, "pad", 2, 2))
+	b.want("finger=0 touch button=0 start=true end=false discard=false at=10,10",
+		"finger=0 touch button=0 start=false end=false discard=false at=20,30",
+		"finger=0 touch button=0 start=false end=true discard=false at=20,30")
+	// a mouse's click with a step is a drag's, never a tap
+	b.do(b.h.Emit("t", hotty.EventClick, "pad", map[string]any{"pointer": hotty.PointerMouse, "x": 5, "y": 5}))
+	b.want()
+
+	b = start(t, canvas.Props{Taps: true, Hand: true}, hotty.Version)
+	b.do(tap(b, 100, 50))
+	b.want()
+}
+
+// OnContextMenu takes the canvas's context-menu gesture, with where it was
+// in the drawing; the menu key says no place.
+func TestCanvasMenu(t *testing.T) {
+	var heard []canvas.Menu
+	b := start(t, canvas.Props{OnContextMenu: func(m canvas.Menu) { heard = append(heard, m) }}, hotty.Version)
+	if on := b.attr("data-on"); !strings.Contains(on, "contextmenu") {
+		t.Fatalf("data-on %q has no contextmenu", on)
+	}
+	b.st.SetCamera(canvas.Camera{X: 20, Y: 10, Zoom: 2})
+	b.do(b.s.Update())
+	b.do(b.h.Emit("t", hotty.EventContextMenu, "pad", map[string]any{"c": 13, "r": 3, "x": 120, "y": 60, "pointer": "mouse", "mods": hotty.ModShift}),
+		b.h.Emit("t", hotty.EventContextMenu, "pad", map[string]any{}))
+	want := []canvas.Menu{{X: 50, Y: 25, Has: true, Mods: hotty.ModShift, Pointer: "mouse"}, {}}
+	if !slices.Equal(heard, want) {
+		t.Fatalf("heard %+v, want %+v", heard, want)
+	}
+}

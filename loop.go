@@ -326,9 +326,9 @@ func (s *Surface) event(e hotty.Event) error {
 	switch e.Kind {
 	case hotty.EventClick:
 		if h := on.Get(e.Target); h != nil && h.Click != nil {
-			s.count = e.Count
+			s.count, s.pointed = e.Count, &e
 			h.Click()
-			s.count = 0
+			s.count, s.pointed = 0, nil
 			ran = true
 		}
 	case hotty.EventInput:
@@ -382,6 +382,9 @@ func (s *Surface) event(e hotty.Event) error {
 		if h := on.Get(e.Target); h != nil {
 			if fn, ok := h.Aux.(func(AuxEvent)); ok {
 				event := AuxEvent{Button: e.Button, Mods: e.Mods}
+				if e.Step != nil {
+					event.Step = *e.Step
+				}
 				if e.At != nil {
 					event.At = *e.At
 				}
@@ -513,7 +516,9 @@ func (s *Surface) secondary(e hotty.Event) bool {
 	if e.Area != nil {
 		area = *e.Area
 	}
+	s.pointed = &e
 	h.Secondary(e.At, area)
+	s.pointed = nil
 	return true
 }
 

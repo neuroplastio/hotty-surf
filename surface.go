@@ -73,6 +73,9 @@ type Surface struct {
 	// count is the count of the click whose handler is running (SPEC
 	// §9), for surf.Clicks; 0 outside one.
 	count int
+	// pointed is the click or contextmenu whose handler is running, for
+	// surf.ClickAt and surf.ContextMenu; nil outside one.
+	pointed *hotty.Event
 	// keyMark is the secret the kit's KeyScope markers start with
 	// (rt.Frame.KeyMark), new for each surface.
 	keyMark string

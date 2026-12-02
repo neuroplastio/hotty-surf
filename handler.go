@@ -43,7 +43,7 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 	var on []string
 	for _, h := range hs {
 		switch h.kind {
-		case kindClick, kindClicks:
+		case kindClick, kindClicks, kindClickAt:
 			on = append(on, "click")
 		case kindInput:
 			on = append(on, "input")
@@ -57,7 +57,7 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 			on = append(on, "wheel")
 		case kindView:
 			on = append(on, "view")
-		case kindSecondary:
+		case kindSecondary, kindContextMenu:
 			if legacy {
 				on = append(on, "secondary")
 			} else {
@@ -104,13 +104,19 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 	var binds []rt.Bind
 	for _, h := range hs {
 		switch h.kind {
-		case kindClick, kindClicks:
+		case kindClick, kindClicks, kindClickAt:
 			if clicks++; clicks > 1 {
-				f.Faults = append(f.Faults, "surf.On: the id "+id+" has two click handlers (Click or Clicks): give it one")
+				f.Faults = append(f.Faults, "surf.On: the id "+id+" has two click handlers (Click, Clicks or ClickAt): give it one")
 				continue
 			}
 			if h.kind == kindClick {
 				e.Click = h.fn.(func())
+				break
+			}
+			if h.kind == kindClickAt {
+				// The click is the one that runs it (Surface.pointed).
+				fn, s := h.fn.(func(ClickEvent)), f.Owner().(*Surface)
+				e.Click = func() { fn(clickEvent(id, s.pointed)) }
 				break
 			}
 			// The count is the click's that runs it (Surface.count), not
@@ -155,7 +161,30 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 			e.Wheel = h.fn
 		case kindMove:
 			e.Move = h.fn
+		case kindContextMenu:
+			if e.Secondary != nil {
+				f.Faults = append(f.Faults, "surf.On: the id "+id+" has two context-menu handlers (Secondary or ContextMenu): give it one")
+				continue
+			}
+			fn, s := h.fn.(func(ContextEvent)), f.Owner().(*Surface)
+			e.Secondary = func(at *hotty.Cell, area hotty.Area) {
+				c := ContextEvent{ID: id, Area: area}
+				if at != nil {
+					c.At = *at
+				}
+				if p := s.pointed; p != nil {
+					c.Mods, c.Pointer = p.Mods, p.Pointer
+					if p.Step != nil {
+						c.Step = *p.Step
+					}
+				}
+				fn(c)
+			}
 		case kindSecondary:
+			if e.Secondary != nil {
+				f.Faults = append(f.Faults, "surf.On: the id "+id+" has two context-menu handlers (Secondary or ContextMenu): give it one")
+				continue
+			}
 			fn := h.fn.(func(hotty.Cell, hotty.Area))
 			e.Secondary = func(at *hotty.Cell, area hotty.Area) {
 				var cell hotty.Cell
@@ -176,8 +205,8 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 
 // A Handler is one of an element's handlers, for [On]. Click, Clicks,
 // Input, Check, Key, Focus, Outside, Hover, View, Submit, Drag, Drop,
-// Gesture, Wheel, Move and Secondary, AuxClick, RightButton and Path make
-// them.
+// Gesture, Wheel, Move, ClickAt, ContextMenu and Secondary, AuxClick,
+// RightButton and Path make them.
 type Handler struct {
 	kind kind
 	fn   any      // the func the kind takes; nil is no handler
@@ -208,6 +237,8 @@ const (
 	kindWheel
 	kindPath
 	kindMove
+	kindClickAt
+	kindContextMenu
 )
 
 // handler is fn as a Handler of kind k, or no handler when absent (a nil
@@ -235,6 +266,46 @@ func Click(fn func()) Handler {
 // or Clicks, not both: two are a fault.
 func Clicks(fn func(count int)) Handler {
 	return handler(kindClicks, fn, fn == nil)
+}
+
+// ClickEvent is a click (SPEC §9), with where it was on an element with
+// data-steps.
+type ClickEvent struct {
+	// ID is the element whose On has ClickAt.
+	ID string
+	// Count is the click's place in a run of clicks, as Clicks hears it:
+	// 1, 2 for a double click's second.
+	Count int
+	// Mods is the modifier keys held (hotty.ModShift, etc.).
+	Mods int
+	// Pointer is the kind of pointer that clicked, "" from the keyboard.
+	Pointer string
+	// Step is where the pointer was in the element that was clicked, on
+	// one with data-steps: at the release, a tap's at its lift. HasX and
+	// HasY say whether the host said; never from the keyboard.
+	hotty.Step
+}
+
+// clickEvent is the click e, on the element id, as ClickAt hears it.
+func clickEvent(id string, e *hotty.Event) ClickEvent {
+	c := ClickEvent{ID: id, Count: 1}
+	if e == nil {
+		return c
+	}
+	c.Count, c.Mods, c.Pointer = max(e.Count, 1), e.Mods, e.Pointer
+	if e.Step != nil {
+		c.Step = *e.Step
+	}
+	return c
+}
+
+// ClickAt is Click with the click itself: its count, the modifiers, the
+// kind of pointer and, on an element with data-steps, where in it the
+// pointer was (SPEC §9, Steps). A canvas that takes drags hears a tap
+// here: a touch that lifts before it drags is a click, with its step. An
+// element takes one of Click, Clicks and ClickAt.
+func ClickAt(fn func(ClickEvent)) Handler {
+	return handler(kindClickAt, fn, fn == nil)
 }
 
 // Refocus asks for the keyboard to go to the element id in this frame, as
@@ -604,6 +675,34 @@ func Secondary(fn func(at hotty.Cell, area hotty.Area)) Handler {
 	return handler(kindSecondary, fn, fn == nil)
 }
 
+// ContextEvent is a gesture for a context menu (SPEC §9): a right click, a
+// pen's barrel button, a touch's long press, or the menu key.
+type ContextEvent struct {
+	// ID is the element whose On has ContextMenu.
+	ID string
+	// At is the pointer's cell, from the surface's top left; zero from
+	// the menu key.
+	At hotty.Cell
+	// Area is the element's cells, or zero if the host omitted it.
+	Area hotty.Area
+	// Mods is the modifier keys held (hotty.ModShift, etc.).
+	Mods int
+	// Pointer is the kind of pointer, "" from the menu key.
+	Pointer string
+	// Step is where the pointer was in the element, on one with
+	// data-steps, with HasX and HasY: where a whiteboard opens its menu,
+	// over what lies there.
+	hotty.Step
+}
+
+// ContextMenu is Secondary with the gesture itself: the modifiers, the
+// kind of pointer and, on an element with data-steps, where in it the
+// pointer was (SPEC §9, Steps). An element takes Secondary or
+// ContextMenu.
+func ContextMenu(fn func(ContextEvent)) Handler {
+	return handler(kindContextMenu, fn, fn == nil)
+}
+
 // AuxEvent is an auxiliary button click (SPEC §9).
 type AuxEvent struct {
 	// Button is the DOM button number, such as 1 for middle.
@@ -614,6 +713,9 @@ type AuxEvent struct {
 	Area hotty.Area
 	// Mods is the modifier key bit mask at release (hotty.ModShift, etc.).
 	Mods int
+	// Step is where the pointer was at the release in the element, on one
+	// with data-steps, with HasX and HasY (SPEC §9, Steps).
+	hotty.Step
 }
 
 // AuxClick calls fn when another button is pressed and released on the

@@ -84,11 +84,25 @@ type Props struct {
 	// finger, unless Hand pans with them, the right button with
 	// RightButton, and the buttons past forward.
 	OnDrag func(Drag)
+	// Taps gives the tool a tap, a touch that lifts before it drags, as a
+	// drag of finger 0 that starts and ends there, as a mouse's click is:
+	// a whiteboard selects with it, places a text or adds a point. A tap
+	// is a click (SPEC §9, Steps), so it puts click in the canvas's
+	// data-on, and Enter or Space on the canvas then does nothing a click
+	// would: an app that takes taps gives the keyboard its own way to what
+	// a tap does.
+	Taps bool
 	// OnHover hears where the pointer is over the canvas while no button
 	// is held (surf.Move, SPEC §9.4), in the drawing, and once when it
 	// leaves: a whiteboard's arrow follows it between clicks, the shape it
 	// would bind to lights up, the eraser shows what it would take.
 	OnHover func(Hover)
+	// OnContextMenu hears a gesture for a context menu on the canvas (a
+	// right click, a pen's barrel button, a touch's long press, the menu
+	// key; surf.ContextMenu), with where it was in the drawing: what lies
+	// there, and where the menu opens. Without it the gesture goes on to
+	// what is around the canvas.
+	OnContextMenu func(Menu)
 	// OnAuxClick hears the mouse's other buttons clicked on the canvas
 	// without a drag: back and forward, say, for undo and redo.
 	OnAuxClick func(surf.AuxEvent)
@@ -126,6 +140,18 @@ type Drag struct {
 	// when the host gave none. The slice is the canvas's, valid until the
 	// call returns: an app that keeps it copies it.
 	Points []Point
+}
+
+// Menu is a gesture for a context menu on the canvas.
+type Menu struct {
+	// X and Y are where it was in the drawing; Has is false from the menu
+	// key, which says no place.
+	X, Y float64
+	Has  bool
+	// Mods is the modifier keys held (hotty.ModShift, etc.).
+	Mods int
+	// Pointer is the kind of pointer, "" from the menu key.
+	Pointer string
 }
 
 // Hover is where the pointer is over the canvas, no button held.
@@ -167,6 +193,10 @@ type State struct {
 	pinch *pinch
 	// pts is the buffer Drag.Points are given in.
 	pts []Point
+	// clicks is how many clicks are owed by drags that ended on the
+	// canvas (SPEC §9.1: a drag is a click where it began), which are no
+	// taps.
+	clicks int
 	// w and h are the canvas's size in CSS pixels, and zmin and zmax its
 	// zoom's bounds, as the last render had them; 0 before the first.
 	w, h       float64
@@ -342,6 +372,9 @@ func (v *view) attrs(ctx context.Context) templ.Attributes {
 		surf.View(func(bool) {}),
 		surf.AuxClick(v.aux),
 	}
+	if v.p.Taps {
+		hs = append(hs, surf.ClickAt(v.click))
+	}
 	if v.p.RightButton {
 		hs = append(hs, surf.RightButton())
 	}
@@ -350,6 +383,9 @@ func (v *view) attrs(ctx context.Context) templ.Attributes {
 	}
 	if v.p.OnHover != nil {
 		hs = append(hs, surf.Move(v.hover))
+	}
+	if v.p.OnContextMenu != nil {
+		hs = append(hs, surf.ContextMenu(v.menu))
 	}
 	a := util.KitOn(ctx, v.p.ID, hs...)
 	if f := rt.From(ctx); f != nil {
@@ -490,6 +526,11 @@ func (v *view) drag(d surf.DragEvent) {
 			v.start(key, d, s)
 		}
 	case d.End:
+		if !d.Cut && d.Button == 0 && d.Over == d.ID {
+			// The release on the canvas is a click as well, which comes
+			// next: the drag's, no tap.
+			v.st.clicks++
+		}
 		if g := v.st.grips[key]; g != nil {
 			// The tool hears where it ends in its End; a pan moves there.
 			if has && g.do == doPan {
@@ -574,6 +615,38 @@ func (v *view) tool(t Drag) {
 	if v.p.OnDrag != nil {
 		v.p.OnDrag(t)
 	}
+}
+
+// click takes a tap (SPEC §9, Steps): a touch that lifts before it drags
+// is a click with its step, which the tool hears as a drag of finger 0
+// that starts and ends there, as a mouse's click is. A drag's own click,
+// one from the keyboard, a tap the hand takes and one while a drag is
+// under way (which would cut that stroke short) are left out.
+func (v *view) click(c surf.ClickEvent) {
+	if v.st.clicks > 0 {
+		v.st.clicks--
+		return
+	}
+	if v.n[0] == 0 || !c.HasX || !c.HasY || c.Pointer != hotty.PointerTouch || v.p.Hand || len(v.st.grips) > 0 {
+		return
+	}
+	d := surf.DragEvent{Start: true, ID: v.p.ID, Over: v.p.ID, Mods: c.Mods, Pointer: c.Pointer}
+	d.Drag = hotty.Drag{X: c.X, Y: c.Y, HasX: true, HasY: true}
+	v.drag(d)
+	d.Start, d.End = false, true
+	v.drag(d)
+	// that End owes no click: this was it
+	v.st.clicks--
+}
+
+// menu tells the app of a context menu's gesture, in the drawing.
+func (v *view) menu(c surf.ContextEvent) {
+	m := Menu{Mods: c.Mods, Pointer: c.Pointer}
+	if v.n[0] > 0 && c.HasX && c.HasY {
+		m.X, m.Y = v.st.drawing(v.at(c.X, c.Y))
+		m.Has = true
+	}
+	v.p.OnContextMenu(m)
 }
 
 // hover tells the app where the pointer is, in the drawing.
@@ -704,7 +777,7 @@ func canvasMarkup(v *view) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs("canvas " + v.zoom())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 622, Col: 31}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 695, Col: 31}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
@@ -722,7 +795,7 @@ func canvasMarkup(v *view) templ.Component {
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.size(v.w)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 624, Col: 26}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 697, Col: 26}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 		if templ_7745c5c3_Err != nil {
@@ -735,7 +808,7 @@ func canvasMarkup(v *view) templ.Component {
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.size(v.h)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 624, Col: 49}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 697, Col: 49}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 		if templ_7745c5c3_Err != nil {
@@ -748,7 +821,7 @@ func canvasMarkup(v *view) templ.Component {
 		var templ_7745c5c3_Var7 string
 		templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.transform()).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 625, Col: 31}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 698, Col: 31}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 		if templ_7745c5c3_Err != nil {
