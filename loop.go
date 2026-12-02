@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/net/html"
 	"neuroplast.io/hotty-go"
@@ -114,6 +115,9 @@ func (s *Surface) send() error {
 	if s.holding {
 		s.held = true
 		return nil
+	}
+	if tracing() {
+		defer func(t0 time.Time) { s.rounds.render += time.Since(t0) }(time.Now())
 	}
 	f, same, err := s.paint()
 	if err != nil {
@@ -245,8 +249,10 @@ func (s *Surface) write(cmds []string) error {
 		return nil
 	}
 	s.sending = true
+	s.rounds.writes++
 	var err error
 	for _, c := range cmds {
+		s.rounds.bytes += len(c)
 		if _, err = io.WriteString(s.out, c); err != nil {
 			break
 		}

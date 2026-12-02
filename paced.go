@@ -1,6 +1,10 @@
 package surf
 
-import "neuroplast.io/hotty-go"
+import (
+	"time"
+
+	"neuroplast.io/hotty-go"
+)
 
 // Paced events (SPEC §9.10): on a surface placed with pace=1 the host
 // holds the next frequent event while the program hasn't answered the
@@ -34,6 +38,12 @@ func (s *Surface) Events(es []hotty.Event) error {
 }
 
 func (s *Surface) events(es []hotty.Event) error {
+	if slowRound > 0 {
+		time.Sleep(slowRound)
+	}
+	if tracing() {
+		defer s.traceRound(es, time.Now(), monoNow(), s.rounds)
+	}
 	for _, e := range es {
 		if pacedKind(e.Kind) {
 			s.holding = true

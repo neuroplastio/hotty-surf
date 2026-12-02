@@ -66,12 +66,18 @@ func (c commands) Write(p []byte) (int, error) {
 func host(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan os.Signal) error {
 	name := s.Name()
 	s.Attach(commands{t}, t.Caps())
+	// The surface is paced (SPEC §9.10); SURF_PACE=0 places it as 0.10
+	// did, for the measurements' control (surf's trace.go).
+	pace := hotty.On
+	if os.Getenv("SURF_PACE") == "0" {
+		pace = hotty.Off
+	}
 	place := func() error {
 		z := t.Size()
 		// At the top-left, not the cursor: Place leaves the cursor below the
 		// surface, on the last row, so placing again at a resize would put the
 		// surface's top there and show one row of it.
-		if err := t.Send(hotty.PlaceAt(name, 0, 0, hotty.Placement{Cols: z.Cols, Rows: z.Rows, Press: hotty.On, Hover: hotty.On, Pace: hotty.On})); err != nil {
+		if err := t.Send(hotty.PlaceAt(name, 0, 0, hotty.Placement{Cols: z.Cols, Rows: z.Rows, Press: hotty.On, Hover: hotty.On, Pace: pace})); err != nil {
 			return err
 		}
 		didPlace(s, z.Cols, z.Rows)
@@ -129,6 +135,9 @@ func host(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan 
 				}
 				batch = append(batch, e)
 				ev = nil
+				if pace != hotty.On {
+					break // an event a round, as 0.10 had them
+				}
 				select {
 				case next, more := <-events:
 					if more {

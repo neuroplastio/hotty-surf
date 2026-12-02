@@ -31,6 +31,8 @@ type Surface struct {
 	// and held once one of them changed something: the run sends once,
 	// after its last.
 	holding, held bool
+	// rounds is what the measurements' stamps count (trace.go).
+	rounds roundStats
 
 	name string
 	view templ.Component
@@ -256,9 +258,8 @@ func (s *Surface) Document() (string, error) {
 // sending (a cells.Screen calls its events that way): the surface runs it
 // once that send is done, before the call that wrote returns.
 func (s *Surface) Event(e hotty.Event) error {
-	err := s.event(e)
-	s.leave()
-	return err
+	ev := [1]hotty.Event{e}
+	return s.Events(ev[:])
 }
 
 // Focus gives the surface the keyboard, as the program's own focus moves
