@@ -186,17 +186,22 @@ pkg neuroplast.io/hotty-surf/surftest, func Start(testing.TB, *surf.Surface, ...
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) AuxClick(string, int)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Checked(string) bool
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Click(string)
+pkg neuroplast.io/hotty-surf/surftest, method (*Rig) ClickAt(string, int, int)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) ContextMenu(string)
+pkg neuroplast.io/hotty-surf/surftest, method (*Rig) ContextMenuAt(string, int, int)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) DoubleClick(string)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Drag(string, string)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) DragStep(string, string, int, int)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Find(string) []*html.Node
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) HTML() string
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Key(string) bool
+pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Move(string, int, int)
+pkg neuroplast.io/hotty-surf/surftest, method (*Rig) MoveOut(string)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) One(string) *html.Node
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Pinch(string, float64)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Resources() []Resource
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Secondary(string)
+pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Tap(string, int, int)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Type(string, string)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Update()
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Value(string) string

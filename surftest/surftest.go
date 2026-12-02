@@ -309,6 +309,60 @@ func (r *Rig) AuxClick(sel string, button int) {
 	r.settle()
 }
 
+// The pointed events below say where in an element with data-steps the
+// pointer was (SPEC §9, Steps; §9.4). The test host measures steps only
+// for drags, so these send the event as a host would, at the step given.
+
+// pointed sends the one element matching sel the event kind, with the
+// step x, y and the detail's other fields.
+func (r *Rig) pointed(sel, kind string, x, y int, detail map[string]any) {
+	r.t.Helper()
+	detail["x"], detail["y"] = x, y
+	if err := r.host.Emit(r.s.Name(), kind, attr(r.One(sel), "id"), detail); err != nil {
+		r.t.Fatalf("surftest: %s on %s: %v", kind, sel, err)
+	}
+	r.settle()
+}
+
+// Move moves the mouse over the one element matching sel, at its step x,
+// y, no button held: its surf.Move hears where.
+func (r *Rig) Move(sel string, x, y int) {
+	r.t.Helper()
+	r.pointed(sel, hotty.EventMove, x, y, map[string]any{"c": 0, "r": 0, "pointer": hotty.PointerMouse})
+}
+
+// MoveOut moves the pointer off the one element matching sel: its
+// surf.Move hears the out.
+func (r *Rig) MoveOut(sel string) {
+	r.t.Helper()
+	if err := r.host.Emit(r.s.Name(), hotty.EventMove, attr(r.One(sel), "id"), map[string]any{"out": true}); err != nil {
+		r.t.Fatalf("surftest: move off %s: %v", sel, err)
+	}
+	r.settle()
+}
+
+// ClickAt clicks the mouse on the one element matching sel at its step x,
+// y: its surf.ClickAt hears where.
+func (r *Rig) ClickAt(sel string, x, y int) {
+	r.t.Helper()
+	r.pointed(sel, hotty.EventClick, x, y, map[string]any{"pointer": hotty.PointerMouse})
+}
+
+// Tap taps a finger on the one element matching sel at its step x, y: a
+// touch that lifts before it drags, a click with its step, as a canvas
+// with Taps hears it.
+func (r *Rig) Tap(sel string, x, y int) {
+	r.t.Helper()
+	r.pointed(sel, hotty.EventClick, x, y, map[string]any{"pointer": hotty.PointerTouch})
+}
+
+// ContextMenuAt right clicks the one element matching sel at its step x,
+// y: its surf.ContextMenu hears where.
+func (r *Rig) ContextMenuAt(sel string, x, y int) {
+	r.t.Helper()
+	r.pointed(sel, hotty.EventContextMenu, x, y, map[string]any{"c": 0, "r": 0, "pointer": hotty.PointerMouse})
+}
+
 // Wheel turns a wheel's notches by dx, dy CSS pixels over the one element
 // matching sel (SPEC §9.9), at the centre of the element that takes it:
 // its surf.Wheel hears it. It fails the test if sel matches no element or
