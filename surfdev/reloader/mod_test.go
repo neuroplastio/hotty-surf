@@ -2,6 +2,7 @@ package reloader
 
 import (
 	"bytes"
+	"neuroplast.io/hotty-surf/internal/modtest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -89,7 +90,7 @@ func TestModWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	work := "go 1.26.0\n\nuse ./app\n\nreplace neuroplast.io/hotty-surf => " + filepath.ToSlash(rel) + "\n"
+	work := "go 1.26.0\n\nuse ./app\n\nreplace neuroplast.io/hotty-surf => " + filepath.ToSlash(rel) + "\n" + modtest.Replaces(t, root)
 	if err := os.WriteFile(filepath.Join(w, "go.work"), []byte(work), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,7 @@ import (
 
 	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-go/hottyterm"
+	"neuroplast.io/hotty-surf/internal/modtest"
 )
 
 // cmdLog is the terminal's side of hotty-surf run's output: each command,
@@ -89,7 +90,7 @@ func copyApp(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mod := "module example.com/app\n\ngo 1.26.0\n\nrequire neuroplast.io/hotty-surf v0.0.0\n\nreplace neuroplast.io/hotty-surf => " + root + "\n"
+	mod := "module example.com/app\n\ngo 1.26.0\n\nrequire neuroplast.io/hotty-surf v0.0.0\n\nreplace neuroplast.io/hotty-surf => " + root + "\n" + modtest.Replaces(t, root)
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(mod), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/a-h/templ"
 	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-surf/internal/core/keybind"
+	"neuroplast.io/hotty-surf/internal/modtest"
 	"neuroplast.io/hotty-surf/surfkey"
 )
 
@@ -190,7 +191,7 @@ func TestHelloLinksNoEditTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	goMod := "module example.com/minimal\n\ngo 1.24\n\nrequire neuroplast.io/hotty-surf v0.0.0\n\nreplace neuroplast.io/hotty-surf => " + cwd + "\n"
+	goMod := "module example.com/minimal\n\ngo 1.24\n\nrequire neuroplast.io/hotty-surf v0.0.0\n\nreplace neuroplast.io/hotty-surf => " + cwd + "\n" + modtest.Replaces(t, cwd)
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(goMod), 0o644); err != nil {
 		t.Fatal(err)
 	}

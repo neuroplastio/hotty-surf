@@ -17,6 +17,7 @@ import (
 
 	"neuroplast.io/hotty-surf"
 	"neuroplast.io/hotty-surf/internal/dev/wire"
+	"neuroplast.io/hotty-surf/internal/modtest"
 	"neuroplast.io/hotty-surf/surfdev/reloader"
 	"neuroplast.io/hotty-surf/surfui"
 )
@@ -30,7 +31,7 @@ func newScaffold(t *testing.T) string {
 		t.Fatal(err)
 	}
 	mod := t.TempDir()
-	if err := os.WriteFile(filepath.Join(mod, "go.mod"), []byte("module example.com/apps\n\ngo 1.26.0\n\nrequire neuroplast.io/hotty-surf v0.0.0\n\nreplace neuroplast.io/hotty-surf => "+root+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(mod, "go.mod"), []byte("module example.com/apps\n\ngo 1.26.0\n\nrequire neuroplast.io/hotty-surf v0.0.0\n\nreplace neuroplast.io/hotty-surf => "+root+"\n"+modtest.Replaces(t, root)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	sum, err := os.ReadFile(filepath.Join(root, "go.sum"))

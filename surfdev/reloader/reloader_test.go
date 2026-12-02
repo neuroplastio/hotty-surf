@@ -17,6 +17,7 @@ import (
 	"neuroplast.io/hotty-go"
 
 	"neuroplast.io/hotty-surf/internal/dev/wire"
+	"neuroplast.io/hotty-surf/internal/modtest"
 )
 
 // The tests run the app in testdata/app, built with the surfdev tag by
@@ -316,7 +317,7 @@ func copyAppTo(t *testing.T, dir string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mod := "module example.com/app\n\ngo 1.26.0\n\nrequire neuroplast.io/hotty-surf v0.0.0\n\nreplace neuroplast.io/hotty-surf => " + root + "\n"
+	mod := "module example.com/app\n\ngo 1.26.0\n\nrequire neuroplast.io/hotty-surf v0.0.0\n\nreplace neuroplast.io/hotty-surf => " + root + "\n" + modtest.Replaces(t, root)
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(mod), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -751,8 +752,9 @@ func TestWorkEditedMidSession(t *testing.T) {
 	}
 	root, _ := filepath.Abs("../..")
 	rel, _ := filepath.Rel(w, root)
+	replaces := modtest.Replaces(t, root)
 	work := func(use string) []byte {
-		return []byte("go 1.26.0\n\nuse (\n" + use + ")\n\nreplace neuroplast.io/hotty-surf => " + filepath.ToSlash(rel) + "\n")
+		return []byte("go 1.26.0\n\nuse (\n" + use + ")\n\nreplace neuroplast.io/hotty-surf => " + filepath.ToSlash(rel) + "\n" + replaces)
 	}
 	if err := os.WriteFile(filepath.Join(w, "go.work"), work("\t./app\n"), 0o644); err != nil {
 		t.Fatal(err)
