@@ -43,3 +43,12 @@ require (
 	neuroplast.io/hotty-go/hottyterm v0.10.0 // indirect
 	neuroplast.io/myelin/myelinkey v0.2.0 // indirect
 )
+
+// hotty 0.11 (wave 4): hotty-go's local hotty-0.11, as ../go.mod has it.
+replace (
+	neuroplast.io/hotty-go => ../../../hotty-go/hotty-0.11
+	neuroplast.io/hotty-go/hottyedit => ../../../hotty-go/hotty-0.11/hottyedit
+	neuroplast.io/hotty-go/hottytea => ../../../hotty-go/hotty-0.11/hottytea
+	neuroplast.io/hotty-go/hottyterm => ../../../hotty-go/hotty-0.11/hottyterm
+	neuroplast.io/hotty-go/hottytest => ../../../hotty-go/hotty-0.11/hottytest
+)

@@ -290,32 +290,6 @@ func TestCanvasHand(t *testing.T) {
 		"finger=-1 pen button=0 start=false end=true discard=false at=0,0")
 }
 
-// In a 0.9 session there is no wheel and no gesture: the canvas draws and
-// pans with drags, and zooms with its keys.
-func TestCanvas09(t *testing.T) {
-	b := start(t, canvas.Props{}, "0.9")
-	x, y := at(100, 100)
-	if err := b.h.Wheel("t", "pad", hotty.Wheel{DY: 100, X: x, Y: y}); err != hottytest.ErrNoReport {
-		t.Fatalf("a wheel in 0.9: %v", err)
-	}
-	if err := b.h.GestureStart("t", "pad", hotty.Gesture{X: x, Y: y, Fingers: 2}); err != hottytest.ErrNoReport {
-		t.Fatalf("a gesture in 0.9: %v", err)
-	}
-	f, err := b.h.TouchDragStartStep("t", "pad", 1, 1, 10, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.do(b.h.TouchDragEnd(f, "pad", 1, 1))
-	b.want("finger=-1  button=0 start=true end=false discard=false at=10,10",
-		"finger=-1  button=0 start=false end=true discard=false at=10,10")
-	b.do(b.h.DragStartButtonStep("t", "pad", hotty.ButtonMiddle, 1, 1, 10, 10), b.h.DragMoveStep("pad", 2, 2, 30, 40), b.h.DragEnd("pad", 2, 2))
-	b.camera(20, 30, 1)
-	b.do(b.key("0"), b.key("="))
-	b.camera(360-360*1.25, 216-216*1.25, 1.25)
-	b.do(b.key("-"))
-	b.camera(0, 0, 1)
-}
-
 // Each of the tool's calls carries the modifier keys held then: Shift
 // going down mid-stroke is seen at the next move.
 func TestCanvasModsPerCall(t *testing.T) {

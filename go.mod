@@ -38,3 +38,12 @@ require (
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/tools v0.52.0 // indirect
 )
+
+// hotty 0.11 (wave 4): built against hotty-go's local hotty-0.11 until it
+// is tagged; the replaces go when hotty-go v0.11.0 is required instead.
+replace (
+	neuroplast.io/hotty-go => ../../hotty-go/hotty-0.11
+	neuroplast.io/hotty-go/hottyedit => ../../hotty-go/hotty-0.11/hottyedit
+	neuroplast.io/hotty-go/hottyterm => ../../hotty-go/hotty-0.11/hottyterm
+	neuroplast.io/hotty-go/hottytest => ../../hotty-go/hotty-0.11/hottytest
+)
