@@ -51,11 +51,13 @@ type Handlers struct {
 	View    func(bool)
 	Submit  func()
 	// Drag and Drop are surf.Drag's and surf.Drop's, Gesture and Wheel
-	// surf.Gesture's and surf.Wheel's, as any: the event's type is surf's
-	// (rt can't import surf). Secondary is surf.Secondary's.
+	// surf.Gesture's and surf.Wheel's, Move surf.Move's, as any: the
+	// event's type is surf's (rt can't import surf). Secondary is
+	// surf.Secondary's.
 	Aux            any
 	Drag, Drop     any
 	Gesture, Wheel any
+	Move           any
 	Secondary      func(*hotty.Cell, hotty.Area)
 	// Area is the kit's, beside a View handler: it hears the element's
 	// area from each view event that has it in view (SPEC §9.5), and says

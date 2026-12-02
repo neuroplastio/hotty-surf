@@ -312,6 +312,12 @@ func (s *Surface) event(e hotty.Event) error {
 		case hotty.EventClick, hotty.EventInput, hotty.EventChange, hotty.EventSubmit, hotty.EventPress, hotty.EventContextMenu, hotty.EventAuxClick, hotty.EventDragStart,
 			hotty.EventGestureStart, hotty.EventWheel:
 			return nil
+		case hotty.EventMove:
+			// The pointer over what a modal covers moves nothing there;
+			// its out still goes, so what lit up goes out.
+			if e.Move == nil || !e.Move.Out {
+				return nil
+			}
 		case hotty.EventFocus:
 			s.modalFocus = "first"
 			return s.send()
@@ -440,6 +446,13 @@ func (s *Surface) event(e hotty.Event) error {
 		ran = s.hover(t)
 	case hotty.EventView:
 		ran = s.viewed(e.View)
+	case hotty.EventMove:
+		if h := on.Get(e.Target); h != nil && e.Move != nil {
+			if fn, ok := h.Move.(func(MoveEvent)); ok {
+				fn(MoveEvent{ID: e.Target, Mods: e.Mods, Pointer: e.Pointer, Move: *e.Move})
+				ran = true
+			}
+		}
 	}
 	if !ran {
 		return nil

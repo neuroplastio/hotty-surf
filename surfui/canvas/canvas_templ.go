@@ -84,6 +84,11 @@ type Props struct {
 	// finger, unless Hand pans with them, the right button with
 	// RightButton, and the buttons past forward.
 	OnDrag func(Drag)
+	// OnHover hears where the pointer is over the canvas while no button
+	// is held (surf.Move, SPEC §9.4), in the drawing, and once when it
+	// leaves: a whiteboard's arrow follows it between clicks, the shape it
+	// would bind to lights up, the eraser shows what it would take.
+	OnHover func(Hover)
 	// OnAuxClick hears the mouse's other buttons clicked on the canvas
 	// without a drag: back and forward, say, for undo and redo.
 	OnAuxClick func(surf.AuxEvent)
@@ -121,6 +126,20 @@ type Drag struct {
 	// when the host gave none. The slice is the canvas's, valid until the
 	// call returns: an app that keeps it copies it.
 	Points []Point
+}
+
+// Hover is where the pointer is over the canvas, no button held.
+type Hover struct {
+	// Out is true when the pointer left the canvas, or a button was
+	// pressed: X and Y are then 0.
+	Out bool
+	// X and Y are where the pointer is in the drawing.
+	X, Y float64
+	// Mods is the modifier keys held (hotty.ModShift, etc.): Ctrl going
+	// down over the canvas is a Hover of its own, with the pointer still.
+	Mods int
+	// Pointer is the kind of pointer: a mouse, or a pen that hovers.
+	Pointer string
 }
 
 // Point is a move of a precise drag: where it was in the drawing, when, in
@@ -328,6 +347,9 @@ func (v *view) attrs(ctx context.Context) templ.Attributes {
 	}
 	if v.p.Precise {
 		hs = append(hs, surf.Path())
+	}
+	if v.p.OnHover != nil {
+		hs = append(hs, surf.Move(v.hover))
 	}
 	a := util.KitOn(ctx, v.p.ID, hs...)
 	if f := rt.From(ctx); f != nil {
@@ -554,6 +576,18 @@ func (v *view) tool(t Drag) {
 	}
 }
 
+// hover tells the app where the pointer is, in the drawing.
+func (v *view) hover(m surf.MoveEvent) {
+	switch {
+	case m.Out:
+		v.p.OnHover(Hover{Out: true})
+	case v.n[0] > 0 && m.HasX && m.HasY:
+		h := Hover{Mods: m.Mods, Pointer: m.Pointer}
+		h.X, h.Y = v.st.drawing(v.at(m.X, m.Y))
+		v.p.OnHover(h)
+	}
+}
+
 func (v *view) aux(a surf.AuxEvent) {
 	if v.p.OnAuxClick != nil {
 		v.p.OnAuxClick(a)
@@ -670,7 +704,7 @@ func canvasMarkup(v *view) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs("canvas " + v.zoom())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 588, Col: 31}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 622, Col: 31}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
@@ -688,7 +722,7 @@ func canvasMarkup(v *view) templ.Component {
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.size(v.w)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 590, Col: 26}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 624, Col: 26}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 		if templ_7745c5c3_Err != nil {
@@ -701,7 +735,7 @@ func canvasMarkup(v *view) templ.Component {
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.size(v.h)).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 590, Col: 49}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 624, Col: 49}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 		if templ_7745c5c3_Err != nil {
@@ -714,7 +748,7 @@ func canvasMarkup(v *view) templ.Component {
 		var templ_7745c5c3_Var7 string
 		templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.transform()).Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 591, Col: 31}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 625, Col: 31}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
 		if templ_7745c5c3_Err != nil {

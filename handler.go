@@ -73,6 +73,8 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 			}
 		case kindPath:
 			on = append(on, "path")
+		case kindMove:
+			on = append(on, "move")
 		}
 	}
 	if len(on) > 0 {
@@ -151,6 +153,8 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 			e.Gesture = h.fn
 		case kindWheel:
 			e.Wheel = h.fn
+		case kindMove:
+			e.Move = h.fn
 		case kindSecondary:
 			fn := h.fn.(func(hotty.Cell, hotty.Area))
 			e.Secondary = func(at *hotty.Cell, area hotty.Area) {
@@ -172,7 +176,8 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 
 // A Handler is one of an element's handlers, for [On]. Click, Clicks,
 // Input, Check, Key, Focus, Outside, Hover, View, Submit, Drag, Drop,
-// Gesture, Wheel and Secondary, AuxClick, RightButton and Path make them.
+// Gesture, Wheel, Move and Secondary, AuxClick, RightButton and Path make
+// them.
 type Handler struct {
 	kind kind
 	fn   any      // the func the kind takes; nil is no handler
@@ -202,6 +207,7 @@ const (
 	kindGesture
 	kindWheel
 	kindPath
+	kindMove
 )
 
 // handler is fn as a Handler of kind k, or no handler when absent (a nil
@@ -632,6 +638,33 @@ func RightButton() Handler {
 // in its steps.
 func Path() Handler {
 	return handler(kindPath, nil, false)
+}
+
+// MoveEvent is where the pointer is over an element with Move, while no
+// button is held (SPEC §9.4).
+type MoveEvent struct {
+	// ID is the element: the one whose On has Move, the nearest from the
+	// one under the pointer outward.
+	ID string
+	// Mods is the modifier keys held (hotty.ModShift, etc.): a key that
+	// changes them while the pointer is over the element is a move too.
+	Mods int
+	// Pointer is the kind of pointer: a mouse, or a pen that hovers.
+	Pointer string
+	// Move is where the pointer is: its cell (Col, Row, counted from the
+	// surface's top left) and, on an element with data-steps, its step
+	// (X, Y, with HasX and HasY), as a drag's are; or Out, when it left
+	// the element or a button was pressed, before the press's events.
+	hotty.Move
+}
+
+// Move calls fn as the pointer moves over the element, or an element
+// inside it, while no button is held, and once when it leaves (SPEC
+// §9.4): a whiteboard's arrow follows the pointer between clicks, the
+// shape it would bind to lights up. It needs no Hover. A host sends at
+// most one a frame, and on a paced surface merges them into the last.
+func Move(fn func(MoveEvent)) Handler {
+	return handler(kindMove, fn, fn == nil)
 }
 
 // Autofocus asks for the keyboard to go to the element id once this frame

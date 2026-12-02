@@ -366,3 +366,25 @@ func TestCanvasPrecise(t *testing.T) {
 		t.Fatalf("points %v, want %v", pts, want)
 	}
 }
+
+// OnHover asks for the pointer's moves (data-on move) and hears where it
+// is in the drawing, with the modifiers, and when it leaves.
+func TestCanvasHover(t *testing.T) {
+	b := start(t, canvas.Props{OnHover: func(canvas.Hover) {}}, hotty.Version)
+	if on := b.attr("data-on"); !strings.Contains(on, "move") {
+		t.Fatalf("data-on %q has no move", on)
+	}
+	var heard []canvas.Hover
+	b.p.OnHover = func(h canvas.Hover) { heard = append(heard, h) }
+	b.st.SetCamera(canvas.Camera{X: 20, Y: 10, Zoom: 2})
+	b.do(b.s.Update())
+	b.do(b.h.Emit("t", hotty.EventMove, "pad", map[string]any{"c": 13, "r": 3, "x": 120, "y": 60, "pointer": "mouse", "mods": hotty.ModCtrl}),
+		b.h.Emit("t", hotty.EventMove, "pad", map[string]any{"out": true}))
+	want := []canvas.Hover{{X: 50, Y: 25, Mods: hotty.ModCtrl, Pointer: "mouse"}, {Out: true}}
+	if !slices.Equal(heard, want) {
+		t.Fatalf("heard %+v, want %+v", heard, want)
+	}
+	if on := start(t, canvas.Props{}, hotty.Version).attr("data-on"); strings.Contains(on, "move") {
+		t.Fatalf("a canvas with no OnHover asks for moves: data-on %q", on)
+	}
+}
