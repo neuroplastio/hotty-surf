@@ -71,6 +71,8 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 			if !legacy {
 				on = append(on, "rightbutton")
 			}
+		case kindPath:
+			on = append(on, "path")
 		}
 	}
 	if len(on) > 0 {
@@ -170,7 +172,7 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 
 // A Handler is one of an element's handlers, for [On]. Click, Clicks,
 // Input, Check, Key, Focus, Outside, Hover, View, Submit, Drag, Drop,
-// Gesture, Wheel and Secondary, AuxClick and RightButton make them.
+// Gesture, Wheel and Secondary, AuxClick, RightButton and Path make them.
 type Handler struct {
 	kind kind
 	fn   any      // the func the kind takes; nil is no handler
@@ -199,6 +201,7 @@ const (
 	kindView
 	kindGesture
 	kindWheel
+	kindPath
 )
 
 // handler is fn as a Handler of kind k, or no handler when absent (a nil
@@ -464,7 +467,9 @@ type DragEvent struct {
 	// its cell (Col, Row, counted from the surface's top left and going
 	// on past its edges), its step in ID's box (X, Y) and its step in
 	// Over's (TX, TY), each with whether the host said it (HasX, …). Steps
-	// are counted only for an element with data-steps (below, Drag).
+	// are counted only for an element with data-steps (below, Drag). On
+	// an element with Path, Points are every move since the event before,
+	// the last at X, Y, and Pressure a pen's at each.
 	hotty.Drag
 }
 
@@ -616,6 +621,17 @@ func AuxClick(fn func(AuxEvent)) Handler {
 // can still reach [Secondary] (SPEC §9).
 func RightButton() Handler {
 	return handler(kindRightButton, nil, false)
+}
+
+// Path makes the element's drags precise (SPEC §9.1): each drag and dragend
+// carries in DragEvent.Points every move the pointer made since the event
+// before, with its time and a pen's Pressure, where without it a paced
+// surface's merged drag says only where the pointer is now. For a brush,
+// a pen or a lasso; a box moved or resized wants the last step alone. It
+// needs Drag, and data-steps on the element: a host measures the points
+// in its steps.
+func Path() Handler {
+	return handler(kindPath, nil, false)
 }
 
 // Autofocus asks for the keyboard to go to the element id once this frame

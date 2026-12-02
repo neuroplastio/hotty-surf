@@ -331,3 +331,38 @@ func TestCanvasCSS(t *testing.T) {
 		t.Fatalf("canvas.CSS is not the canvas's rules alone:\n%s", css)
 	}
 }
+
+// A precise canvas asks for the path (data-on path) and gives the tool
+// every move a drag carries, in the drawing, with its time and a pen's
+// pressure; the release carries the moves since the last.
+func TestCanvasPrecise(t *testing.T) {
+	b := start(t, canvas.Props{Precise: true}, hotty.Version)
+	if on := b.attr("data-on"); !strings.Contains(on, "path") {
+		t.Fatalf("data-on %q has no path", on)
+	}
+	var pts [][]canvas.Point
+	b.p.OnDrag = func(d canvas.Drag) {
+		if d.Start {
+			return
+		}
+		var got []canvas.Point
+		for _, p := range d.Points {
+			p.X, p.Y = math.Round(p.X*100)/100, math.Round(p.Y*100)/100
+			got = append(got, p)
+		}
+		pts = append(pts, got)
+	}
+	b.do(b.s.Update()) // the handlers are the render's
+	b.h.UsePointer(hotty.PointerPen)
+	b.do(b.h.DragStartStep("t", "pad", 11, 3, 100, 50))
+	b.do(b.h.DragPath([]hotty.Point{{X: 105, Y: 52, MS: 4}, {X: 110, Y: 55, MS: 8}, {X: 120, Y: 60, MS: 12}}, []float64{0.25, 0.5, 0.75}),
+		b.h.DragMoveStep("pad", 13, 3, 120, 60))
+	b.do(b.h.DragPath([]hotty.Point{{X: 121, Y: 61, MS: 15}}, nil), b.h.DragEndStep("pad", 13, 3, 121, 61))
+	want := [][]canvas.Point{
+		{{X: 105, Y: 52, MS: 4, Pressure: 0.25}, {X: 110, Y: 55, MS: 8, Pressure: 0.5}, {X: 120, Y: 60, MS: 12, Pressure: 0.75}},
+		{{X: 121, Y: 61, MS: 15}},
+	}
+	if fmt.Sprint(pts) != fmt.Sprint(want) {
+		t.Fatalf("points %v, want %v", pts, want)
+	}
+}

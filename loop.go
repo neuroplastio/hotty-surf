@@ -529,6 +529,10 @@ func (s *Surface) dragged(e hotty.Event) bool {
 	}
 	if e.Drag != nil {
 		d.Drag = *e.Drag
+	} else if len(e.Detail) > 0 {
+		// A detail hotty-go couldn't read: say so, rather than a drag that
+		// seems to lag behind the pointer.
+		s.fault("surf: a " + e.Kind + " event's detail didn't decode; the drag goes on without where the pointer is")
 	}
 	i := slices.IndexFunc(s.drags, func(g dragging) bool { return g.finger == finger })
 	switch e.Kind {

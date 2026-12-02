@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -198,5 +199,39 @@ func TestPacedRun(t *testing.T) {
 	}
 	if len(p.writes) != 2 || p.writes[0] == p.writes[1] || x != -1 {
 		t.Fatalf("drag then click wrote %q: want the drag's delta, then the click's", p.writes)
+	}
+}
+
+// TestPacedPath: on an element with Path, the moves the host held while a
+// round was out reach the handler merged, with every point.
+func TestPacedPath(t *testing.T) {
+	var got [][]hotty.Point
+	v := view(func(ctx context.Context, w io.Writer, on func(string, ...surf.Handler) string) {
+		fmt.Fprintf(w, `<div data-steps="100 100"%s></div>`,
+			on("pen", surf.Drag(func(d surf.DragEvent) {
+				if !d.Start {
+					got = append(got, slices.Clone(d.Points))
+				}
+			}), surf.Path()))
+	})
+	p := newPaced(t, v)
+	if err := p.h.DragStartStep("t", "pen", 1, 1, 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	p.read()
+	for _, path := range [][]hotty.Point{{{X: 2, Y: 1, MS: 1}}, {{X: 3, Y: 1, MS: 2}}, {{X: 4, Y: 1, MS: 3}, {X: 5, Y: 1, MS: 4}}} {
+		last := path[len(path)-1]
+		if err := p.h.DragPath(path, nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := p.h.DragMoveStep("pen", 1, 1, last.X, last.Y); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.read()
+	p.read()
+	want := [][]hotty.Point{{{X: 2, Y: 1, MS: 1}}, {{X: 3, Y: 1, MS: 2}, {X: 4, Y: 1, MS: 3}, {X: 5, Y: 1, MS: 4}}}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("the handler got %v, want %v: the held moves merged with every point", got, want)
 	}
 }
