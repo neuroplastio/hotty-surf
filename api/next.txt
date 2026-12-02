@@ -9,8 +9,10 @@ pkg neuroplast.io/hotty-surf, func AuxClick(func(AuxEvent)) Handler
 pkg neuroplast.io/hotty-surf, func Bind(...surfkey.Option) Handler
 pkg neuroplast.io/hotty-surf, func Check(func(bool)) Handler
 pkg neuroplast.io/hotty-surf, func Click(func()) Handler
+pkg neuroplast.io/hotty-surf, func ClickAt(func(ClickEvent)) Handler
 pkg neuroplast.io/hotty-surf, func Clicks(func(int)) Handler
 pkg neuroplast.io/hotty-surf, func Compile[P comparable](func(P) templ.Component) *Compiled[P]
+pkg neuroplast.io/hotty-surf, func ContextMenu(func(ContextEvent)) Handler
 pkg neuroplast.io/hotty-surf, func Drag(func(DragEvent)) Handler
 pkg neuroplast.io/hotty-surf, func Drop(func(DragEvent)) Handler
 pkg neuroplast.io/hotty-surf, func Focus(func(bool)) Handler
@@ -18,10 +20,12 @@ pkg neuroplast.io/hotty-surf, func Gesture(func(GestureEvent)) Handler
 pkg neuroplast.io/hotty-surf, func Hover(func(bool)) Handler
 pkg neuroplast.io/hotty-surf, func Input(func(string)) Handler
 pkg neuroplast.io/hotty-surf, func Key(func(string) bool, ...string) Handler
+pkg neuroplast.io/hotty-surf, func Move(func(MoveEvent)) Handler
 pkg neuroplast.io/hotty-surf, func New(string, templ.Component, string) *Surface
 pkg neuroplast.io/hotty-surf, func Of(context.Context) *Surface
 pkg neuroplast.io/hotty-surf, func On(context.Context, string, ...Handler) templ.Attributes
 pkg neuroplast.io/hotty-surf, func Outside(func()) Handler
+pkg neuroplast.io/hotty-surf, func Path() Handler
 pkg neuroplast.io/hotty-surf, func Platform(context.Context) hotty.Platform
 pkg neuroplast.io/hotty-surf, func Refocus(context.Context, string)
 pkg neuroplast.io/hotty-surf, func Reveal(context.Context, string, Align)
@@ -38,6 +42,7 @@ pkg neuroplast.io/hotty-surf, method (*Surface) CheckCompiled(bool)
 pkg neuroplast.io/hotty-surf, method (*Surface) Do(func())
 pkg neuroplast.io/hotty-surf, method (*Surface) Document() (string, error)
 pkg neuroplast.io/hotty-surf, method (*Surface) Event(hotty.Event) error
+pkg neuroplast.io/hotty-surf, method (*Surface) Events([]hotty.Event) error
 pkg neuroplast.io/hotty-surf, method (*Surface) Focus() (bool, error)
 pkg neuroplast.io/hotty-surf, method (*Surface) Focused() string
 pkg neuroplast.io/hotty-surf, method (*Surface) Key(string) (bool, error)
@@ -55,8 +60,22 @@ pkg neuroplast.io/hotty-surf, type AuxEvent struct, Area hotty.Area
 pkg neuroplast.io/hotty-surf, type AuxEvent struct, At hotty.Cell
 pkg neuroplast.io/hotty-surf, type AuxEvent struct, Button int
 pkg neuroplast.io/hotty-surf, type AuxEvent struct, Mods int
+pkg neuroplast.io/hotty-surf, type AuxEvent struct, embedded hotty.Step
 pkg neuroplast.io/hotty-surf, type Chars uint8
+pkg neuroplast.io/hotty-surf, type ClickEvent struct
+pkg neuroplast.io/hotty-surf, type ClickEvent struct, Count int
+pkg neuroplast.io/hotty-surf, type ClickEvent struct, ID string
+pkg neuroplast.io/hotty-surf, type ClickEvent struct, Mods int
+pkg neuroplast.io/hotty-surf, type ClickEvent struct, Pointer string
+pkg neuroplast.io/hotty-surf, type ClickEvent struct, embedded hotty.Step
 pkg neuroplast.io/hotty-surf, type Compiled[P comparable] struct
+pkg neuroplast.io/hotty-surf, type ContextEvent struct
+pkg neuroplast.io/hotty-surf, type ContextEvent struct, Area hotty.Area
+pkg neuroplast.io/hotty-surf, type ContextEvent struct, At hotty.Cell
+pkg neuroplast.io/hotty-surf, type ContextEvent struct, ID string
+pkg neuroplast.io/hotty-surf, type ContextEvent struct, Mods int
+pkg neuroplast.io/hotty-surf, type ContextEvent struct, Pointer string
+pkg neuroplast.io/hotty-surf, type ContextEvent struct, embedded hotty.Step
 pkg neuroplast.io/hotty-surf, type DragEvent struct
 pkg neuroplast.io/hotty-surf, type DragEvent struct, Button int
 pkg neuroplast.io/hotty-surf, type DragEvent struct, Cut bool
@@ -75,6 +94,11 @@ pkg neuroplast.io/hotty-surf, type GestureEvent struct, Pointer string
 pkg neuroplast.io/hotty-surf, type GestureEvent struct, Start bool
 pkg neuroplast.io/hotty-surf, type GestureEvent struct, embedded hotty.Gesture
 pkg neuroplast.io/hotty-surf, type Handler struct
+pkg neuroplast.io/hotty-surf, type MoveEvent struct
+pkg neuroplast.io/hotty-surf, type MoveEvent struct, ID string
+pkg neuroplast.io/hotty-surf, type MoveEvent struct, Mods int
+pkg neuroplast.io/hotty-surf, type MoveEvent struct, Pointer string
+pkg neuroplast.io/hotty-surf, type MoveEvent struct, embedded hotty.Move
 pkg neuroplast.io/hotty-surf, type Resource struct
 pkg neuroplast.io/hotty-surf, type Resource struct, Bytes []byte
 pkg neuroplast.io/hotty-surf, type Resource struct, ID string
@@ -417,9 +441,27 @@ pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, End bool
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Finger int
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Mods int
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Pointer string
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Points []Point
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Start bool
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, X float64
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Drag struct, Y float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Hover struct
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Hover struct, Mods int
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Hover struct, Out bool
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Hover struct, Pointer string
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Hover struct, X float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Hover struct, Y float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Menu struct
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Menu struct, Has bool
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Menu struct, Mods int
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Menu struct, Pointer string
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Menu struct, X float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Menu struct, Y float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Point struct
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Point struct, MS int
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Point struct, Pressure float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Point struct, X float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Point struct, Y float64
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, Class string
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, DiscardCut time.Duration
@@ -428,9 +470,13 @@ pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, ID string
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, MaxZoom float64
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, MinZoom float64
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, OnAuxClick func(surf.AuxEvent)
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, OnContextMenu func(Menu)
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, OnDrag func(Drag)
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, OnHover func(Hover)
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, Precise bool
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, RightButton bool
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, Sensitivity float64
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, Taps bool
 pkg neuroplast.io/hotty-surf/surfui/canvas, type State struct
 pkg neuroplast.io/hotty-surf/surfui/canvas/story, func Register(*story.Registry)
 pkg neuroplast.io/hotty-surf/surfui/card, func Hotty(Props) templ.Component

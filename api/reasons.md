@@ -853,3 +853,18 @@ The maintainer asked for "hotty-surf work for gestures and canvas component with
 - `State.ZoomBy`: the `+` and `-` keys' zoom about the canvas's centre, for a toolbar's buttons: the app never learns the canvas's size, so SetCamera can zoom only about the drawing's origin.
 - `surftest.Rig.Wheel`, `surftest.Rig.Pinch`: each handler kind has a Rig method, so an app's tests needn't drop to hottytest: a wheel's notches, and two fingers' pinch, at the centre of the element that takes them.
 - `canvas/story.Register`: the scribble pad, the canvas's story.
+
+## Paced events, precise drags, hover and pointed clicks (hotty 0.11, the maintainer, 2026-12-02)
+
+The maintainer settled hotty 0.11 as V11-01's paced events plus the pointer's position while it hovers, a tap's and a right click's (hotty vault/tasks/0.11.md), and hotty-surf as wave 4, ported from Draw Agent's v011-io spike. The answers' counts are hotty-go's (hotty.Acks, hottyterm.Term.Ready), so a program never counts and surf adds no name for them.
+
+- `Surface.Events`: a driver hands the surface every event it read in one go, and the surface runs the handlers of a run of held kinds and renders once after them (SPEC §9.10): a paced surface's round is one render and one answer, where Event would render for each. Event is Events of one.
+- `surf.Path`: precise drags (SPEC §9.1), the token beside Drag that writes `path` in data-on; a Handler, as RightButton is, since it changes what an element's drags carry and runs nothing of its own. The points come in DragEvent's embedded hotty.Drag (Points, Pressure), so DragEvent needs no field of its own.
+- `surf.Move`, `surf.MoveEvent` (`ID`, `Mods`, `Pointer`, embedded `hotty.Move`): where the pointer is over an element while no button is held (SPEC §9.4, `move`), in the shape of Drag and DragEvent; named for the event, since `surf.Hover` already says which element the pointer is over.
+- `surf.ClickAt`, `surf.ClickEvent` (`ID`, `Count`, `Mods`, `Pointer`, embedded `hotty.Step`): a click with where it was on an element with data-steps (SPEC §9, Steps), for a canvas that hears a tap. Click and Clicks take no argument, and changing them would break every caller; ClickAt is the third of one family, one per element.
+- `surf.ContextMenu`, `surf.ContextEvent` (`ID`, `At`, `Area`, `Mods`, `Pointer`, embedded `hotty.Step`): Secondary with the gesture itself, where a whiteboard opens its menu over what lies there. Secondary's func(Cell, Area) can't grow; one of the two per element.
+- `surf.AuxEvent` embeds `hotty.Step`: where an auxiliary click landed, as the other pointed events have it.
+- `canvas.Props.Precise`, `canvas.Drag.Points`, `canvas.Point` (`X`, `Y`, `MS`, `Pressure`): a brush's every move in the drawing's units, with its time (MS, as hotty.Point names it) and a pen's pressure; the slice is the canvas's buffer, reused, as the moves of a 1000 Hz pen would otherwise allocate each call.
+- `canvas.Props.OnHover`, `canvas.Hover` (`Out`, `X`, `Y`, `Mods`, `Pointer`): the pointer between clicks in the drawing (an arrow's head follows it, a shape lights up), named On plus its event as the kit's callbacks are; Mods so Ctrl held turns an arrow's binding off before the pointer moves.
+- `canvas.Props.Taps`: a tap as the tool's click, asked for, since it puts click in data-on and Enter or Space on the canvas then does nothing a click would (surftui's gate holds any element that listens for clicks to that).
+- `canvas.Props.OnContextMenu`, `canvas.Menu` (`X`, `Y`, `Has`, `Mods`, `Pointer`): the context menu's gesture in the drawing; `Has` false from the menu key, which says no place.
