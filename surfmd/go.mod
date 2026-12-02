@@ -14,7 +14,7 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/yuin/goldmark v1.8.7
 	golang.org/x/net v0.62.0
-	neuroplast.io/hotty-go v0.10.0
+	neuroplast.io/hotty-go v0.11.0
 	neuroplast.io/hotty-surf v0.9.0
 )
 
@@ -38,16 +38,8 @@ require (
 	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
-	neuroplast.io/hotty-go/hottyedit v0.10.0 // indirect
-	neuroplast.io/hotty-go/hottyterm v0.10.0 // indirect
-	neuroplast.io/hotty-go/hottytest v0.10.0 // indirect
+	neuroplast.io/hotty-go/hottyedit v0.11.0 // indirect
+	neuroplast.io/hotty-go/hottyterm v0.11.0 // indirect
+	neuroplast.io/hotty-go/hottytest v0.11.0 // indirect
 	neuroplast.io/myelin/myelinkey v0.2.0 // indirect
-)
-
-// hotty 0.11 (wave 4): hotty-go's local hotty-0.11, as ../go.mod has it.
-replace (
-	neuroplast.io/hotty-go => ../../../hotty-go/hotty-0.11
-	neuroplast.io/hotty-go/hottyedit => ../../../hotty-go/hotty-0.11/hottyedit
-	neuroplast.io/hotty-go/hottyterm => ../../../hotty-go/hotty-0.11/hottyterm
-	neuroplast.io/hotty-go/hottytest => ../../../hotty-go/hotty-0.11/hottytest
 )

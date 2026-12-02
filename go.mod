@@ -14,10 +14,10 @@ require (
 	github.com/tinylib/msgp v1.6.5
 	golang.org/x/net v0.62.0
 	golang.org/x/sys v0.50.0
-	neuroplast.io/hotty-go v0.10.0
-	neuroplast.io/hotty-go/hottyedit v0.10.0
-	neuroplast.io/hotty-go/hottyterm v0.10.0
-	neuroplast.io/hotty-go/hottytest v0.10.0
+	neuroplast.io/hotty-go v0.11.0
+	neuroplast.io/hotty-go/hottyedit v0.11.0
+	neuroplast.io/hotty-go/hottyterm v0.11.0
+	neuroplast.io/hotty-go/hottytest v0.11.0
 	neuroplast.io/myelin/myelinkey v0.2.0
 )
 
@@ -37,13 +37,4 @@ require (
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/tools v0.52.0 // indirect
-)
-
-// hotty 0.11 (wave 4): built against hotty-go's local hotty-0.11 until it
-// is tagged; the replaces go when hotty-go v0.11.0 is required instead.
-replace (
-	neuroplast.io/hotty-go => ../../hotty-go/hotty-0.11
-	neuroplast.io/hotty-go/hottyedit => ../../hotty-go/hotty-0.11/hottyedit
-	neuroplast.io/hotty-go/hottyterm => ../../hotty-go/hotty-0.11/hottyterm
-	neuroplast.io/hotty-go/hottytest => ../../hotty-go/hotty-0.11/hottytest
 )

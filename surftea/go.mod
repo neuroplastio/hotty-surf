@@ -14,9 +14,9 @@ require (
 	charm.land/bubbletea/v2 v2.0.8
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/a-h/templ v0.3.1118
-	neuroplast.io/hotty-go v0.10.0
-	neuroplast.io/hotty-go/hottytea v0.10.0
-	neuroplast.io/hotty-go/hottytest v0.10.0
+	neuroplast.io/hotty-go v0.11.0
+	neuroplast.io/hotty-go/hottytea v0.11.0
+	neuroplast.io/hotty-go/hottytest v0.11.0
 	neuroplast.io/hotty-surf v0.6.4-0.20261119210853-f9479b9b8b77
 )
 
@@ -39,16 +39,7 @@ require (
 	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
-	neuroplast.io/hotty-go/hottyedit v0.10.0 // indirect
-	neuroplast.io/hotty-go/hottyterm v0.10.0 // indirect
+	neuroplast.io/hotty-go/hottyedit v0.11.0 // indirect
+	neuroplast.io/hotty-go/hottyterm v0.11.0 // indirect
 	neuroplast.io/myelin/myelinkey v0.2.0 // indirect
-)
-
-// hotty 0.11 (wave 4): hotty-go's local hotty-0.11, as ../go.mod has it.
-replace (
-	neuroplast.io/hotty-go => ../../../hotty-go/hotty-0.11
-	neuroplast.io/hotty-go/hottyedit => ../../../hotty-go/hotty-0.11/hottyedit
-	neuroplast.io/hotty-go/hottytea => ../../../hotty-go/hotty-0.11/hottytea
-	neuroplast.io/hotty-go/hottyterm => ../../../hotty-go/hotty-0.11/hottyterm
-	neuroplast.io/hotty-go/hottytest => ../../../hotty-go/hotty-0.11/hottytest
 )
