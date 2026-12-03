@@ -68,6 +68,12 @@ type shownToast struct {
 	barFrom float64
 	barLife time.Duration
 	barAt   time.Time
+	// A swipe under way: the step and cell it began at, the cells it has
+	// moved the toast since, and whether it went far enough to be no
+	// click on the toast's body.
+	swipeX, swipeCol int
+	swipe            int
+	swiped           bool
 }
 
 var nowFn = time.Now
@@ -75,6 +81,10 @@ var nowFn = time.Now
 const (
 	maxBarSteps = 1200
 	toastLeave  = 300 * time.Millisecond
+	// A swipe is measured in swipeSteps across the toast, and closes it
+	// released swipeClose of them from where it began.
+	swipeSteps = 20
+	swipeClose = 8
 )
 
 var toastCategories = []string{"", "success", "error", "info", "warning"}
@@ -249,9 +259,60 @@ func (st *State) bodyKey(t *shownToast) func(string) bool {
 }
 
 func (st *State) click(t *shownToast) {
+	if t.swiped {
+		t.swiped = false
+		return
+	}
 	if !t.hidden && t.OnClick != nil {
 		t.OnClick()
 	}
+}
+
+// swipeDrag follows a drag of the toast across: its content goes with the
+// pointer, cell by cell, and released far enough to either side the toast
+// closes (OnClose's, which the app removes, or its own), and otherwise
+// goes back. The toast's own box stays where it is, so its steps measure
+// the drag against where it was.
+func (st *State) swipeDrag(t *shownToast) func(surf.DragEvent) {
+	return func(d surf.DragEvent) {
+		if t.hidden || !d.HasX {
+			return
+		}
+		if d.Start {
+			t.swipeX, t.swipeCol, t.swipe, t.swiped = d.X, d.Col, 0, false
+			return
+		}
+		t.swipe = d.Col - t.swipeCol
+		if abs(d.X-t.swipeX) >= 2 {
+			t.swiped = true
+		}
+		if !d.End {
+			return
+		}
+		if d.Cut || abs(d.X-t.swipeX) < swipeClose {
+			t.swipe = 0
+			return
+		}
+		if t.OnClose != nil {
+			t.OnClose()
+		} else {
+			st.close(t)
+		}
+	}
+}
+
+func (t *shownToast) swipeStyle() templ.SafeCSS {
+	if t.swipe == 0 {
+		return ""
+	}
+	return templ.SafeCSS("--toast-swipe:" + strconv.Itoa(t.swipe))
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 func (t *shownToast) barStyle() templ.SafeCSS {
@@ -374,7 +435,12 @@ templ toasterMarkup(st *State, p Props) {
 templ toastItem(st *State, t *shownToast) {
 	{{ checkToast(ctx, t) }}
 	<div
-		id={ t.id() }
+		{ surf.On(ctx, t.id(), surf.Drag(st.swipeDrag(t)))... }
+		data-steps={ strconv.Itoa(swipeSteps) }
+		if t.swipe != 0 {
+			data-swipe
+			style={ t.swipeStyle() }
+		}
 		class="toast"
 		role={ t.role() }
 		aria-atomic="true"

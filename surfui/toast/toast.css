@@ -17,3 +17,9 @@
 /* OnClose's x, in the toast's corner, its content kept clear of it. */
 .toaster .toast>.toast-close{position:absolute;top:calc(var(--spacing)*1);right:calc(var(--spacing)*1)}
 .toaster .toast[data-close]>.toast-content{padding-inline-end:calc(var(--spacing)*10)}
+/* A swipe: the toast takes a drag across (a finger's too, while a drag
+   up or down still scrolls), its content and its x go with the pointer,
+   cell by cell, and back when let go short of closing it. */
+.toaster .toast{touch-action:pan-y}
+.toaster .toast>:is(.toast-content,.toast-close){transition:transform .15s ease-out}
+.toaster .toast[data-swipe]>:is(.toast-content,.toast-close){transform:translateX(calc(var(--toast-swipe) * var(--hotty-cell-w, 8px)));transition:none}
