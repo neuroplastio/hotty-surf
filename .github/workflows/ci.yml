@@ -42,6 +42,14 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: make CAP= api-frozen
 
+      # macOS: the CLI and every package must build there too. A
+      # cross-vet on this runner catches a Linux-only symbol (such as
+      # syscall.SOCK_CLOEXEC) without a macOS runner.
+      - name: Vet for darwin
+        run: |
+          GOOS=darwin GOARCH=arm64 go vet ./...
+          GOOS=darwin GOARCH=arm64 go vet -tags surfdev ./...
+
       # The oldest Go an importer may build with: go.mod's go directive.
       - name: Go at go.mod's floor
         run: |

@@ -589,8 +589,17 @@ func (h *host) shot(ctx context.Context, key, surface string) (devwire.Doc, erro
 
 // socketPair is two connected unix sockets: the app's end as a file to
 // hand down, ours as a conn.
+//
+// darwin has no SOCK_CLOEXEC, so both ends are marked close-on-exec after
+// the call, under syscall.ForkLock so that no exec in between inherits them.
 func socketPair() (*os.File, net.Conn, error) {
-	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM|syscall.SOCK_CLOEXEC, 0)
+	syscall.ForkLock.RLock()
+	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err == nil {
+		syscall.CloseOnExec(fds[0])
+		syscall.CloseOnExec(fds[1])
+	}
+	syscall.ForkLock.RUnlock()
 	if err != nil {
 		return nil, nil, err
 	}

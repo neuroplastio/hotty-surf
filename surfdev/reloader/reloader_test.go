@@ -53,7 +53,15 @@ func (p *appProc) errors() string {
 // hand down, ours as a conn.
 func socketPair(t *testing.T) (*os.File, net.Conn) {
 	t.Helper()
-	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM|syscall.SOCK_CLOEXEC, 0)
+	// No SOCK_CLOEXEC on darwin: close-on-exec after the call, under
+	// ForkLock, as the CLI's own socketPair does.
+	syscall.ForkLock.RLock()
+	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err == nil {
+		syscall.CloseOnExec(fds[0])
+		syscall.CloseOnExec(fds[1])
+	}
+	syscall.ForkLock.RUnlock()
 	if err != nil {
 		t.Fatal(err)
 	}
