@@ -117,6 +117,9 @@ func (c *converter) block(w util.BufWriter, n ast.Node) error {
 	case *ast.CodeBlock:
 		return c.code(w, n, "")
 	case *ast.Blockquote:
+		if a, ok := alertOf(c.src, n); ok {
+			return c.alert(w, n, a)
+		}
 		if c.cells {
 			w.WriteString(`<blockquote class="flex flex-col gap-4 pl-4">`)
 		} else {
@@ -223,6 +226,70 @@ func (c *converter) html(w util.BufWriter, n *ast.HTMLBlock) {
 		esc.RawWrite(w, bytes.TrimRight(n.ClosureLine.Value(c.src), "\r\n"))
 	}
 	w.WriteString("</p>")
+}
+
+// alertKind is one of GitHub's alerts: a quote whose first line is
+// [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] or [!CAUTION]. In the cells
+// its bar and title are in the terminal's colour for the kind, as
+// GitHub colours them, beside a mark every monospace font has.
+type alertKind struct{ title, mark, colour string }
+
+var alertKinds = map[string]alertKind{
+	"NOTE":      {"Note", "●", "text-[var(--hotty-ansi-12)]"},
+	"TIP":       {"Tip", "✓", "text-[var(--hotty-ansi-10)]"},
+	"IMPORTANT": {"Important", "‼", "text-[var(--hotty-ansi-13)]"},
+	"WARNING":   {"Warning", "▲", "text-[var(--hotty-ansi-11)]"},
+	"CAUTION":   {"Caution", "◆", "text-[var(--hotty-ansi-9)]"},
+}
+
+// alertOf reads q as an alert: its first paragraph's first line is the
+// kind's marker and nothing else.
+func alertOf(src []byte, q *ast.Blockquote) (alertKind, bool) {
+	p, ok := q.FirstChild().(*ast.Paragraph)
+	if !ok || p.Lines().Len() == 0 {
+		return alertKind{}, false
+	}
+	seg := p.Lines().At(0)
+	line := strings.TrimSpace(string(seg.Value(src)))
+	if len(line) < 4 || !strings.HasPrefix(line, "[!") || !strings.HasSuffix(line, "]") {
+		return alertKind{}, false
+	}
+	a, ok := alertKinds[strings.ToUpper(line[2:len(line)-1])]
+	return a, ok
+}
+
+// alert writes q as its kind's title over its text: the first
+// paragraph's inlines after the marker's line, then its other blocks.
+func (c *converter) alert(w util.BufWriter, q *ast.Blockquote, a alertKind) error {
+	if c.cells {
+		w.WriteString(`<blockquote class="flex flex-col pl-4 ` + a.colour + `"><p class="font-bold">` + a.mark + " " + a.title + `</p><div class="flex flex-col gap-4 text-foreground">`)
+	} else {
+		w.WriteString(`<blockquote><p><strong>` + a.title + `</strong></p><div>`)
+	}
+	p := q.FirstChild()
+	k := p.FirstChild()
+	for k != nil {
+		next := k.NextSibling()
+		if t, ok := k.(*ast.Text); ok && (t.SoftLineBreak() || t.HardLineBreak()) {
+			k = next
+			break
+		}
+		k = next
+	}
+	if k != nil {
+		w.WriteString("<p>")
+		for ; k != nil; k = k.NextSibling() {
+			c.inline(w, k)
+		}
+		w.WriteString("</p>")
+	}
+	for b := p.NextSibling(); b != nil; b = b.NextSibling() {
+		if err := c.block(w, b); err != nil {
+			return err
+		}
+	}
+	w.WriteString("</div></blockquote>")
+	return nil
 }
 
 // table is a GFM table in surfui/table's markup: its head row, then its

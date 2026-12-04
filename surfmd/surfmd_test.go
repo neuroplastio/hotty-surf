@@ -81,7 +81,7 @@ func TestElements(t *testing.T) {
 // cellsClasses are the classes the cells' markup adds, which surftui reads
 // by name and no stylesheet need define.
 var cellsClasses = map[string]bool{
-	"pl-4": true, "list-disc": true, "list-decimal": true, "px-2": true, "overflow-x-auto": true, "bg-muted": true, "bg-muted/40": true, "font-bold": true,
+	"pl-4": true, "list-disc": true, "list-decimal": true, "px-2": true, "overflow-x-auto": true, "bg-muted": true, "bg-muted/40": true, "font-bold": true, "text-[var(--hotty-ansi-12)]": true, "text-[var(--hotty-ansi-10)]": true, "text-[var(--hotty-ansi-13)]": true, "text-[var(--hotty-ansi-11)]": true, "text-[var(--hotty-ansi-9)]": true,
 	"text-primary": true, "text-foreground": true, "text-muted-foreground": true, "text-chart-2": true, "text-chart-3": true, "text-chart-4": true, "text-chart-5": true,
 }
 
@@ -322,6 +322,46 @@ func TestCellsTableRows(t *testing.T) {
 					t.Errorf("x%d of the second row has no ground: %+v", x, row[x])
 				}
 			}
+		}
+	}
+}
+
+func TestCellsAlerts(t *testing.T) {
+	for _, tc := range []struct{ marker, title, colour string }{
+		{"NOTE", "● Note", "hotty-ansi-12"},
+		{"WARNING", "▲ Warning", "hotty-ansi-11"},
+		{"caution", "◆ Caution", "hotty-ansi-9"},
+	} {
+		src := "> [!" + tc.marker + "]\n> New in 0.10,\n> twice.\n>\n> More.\n\n> plain quote\n"
+		s := surf.New("md", surfmd.View(src, surfmd.Props{}), surfui.Stylesheet())
+		c := surftui.New(40, 12, func(e hotty.Event) { s.Event(e) })
+		s.Attach(c, hotty.Caps{})
+		doc, err := s.Document()
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Write([]byte(hotty.Doc(s.Name(), doc)))
+		var trimmed []string
+		for _, l := range c.Lines() {
+			trimmed = append(trimmed, strings.TrimRight(l, " "))
+		}
+		lines := regexp.MustCompile("\x1b\\[[0-9;]*m").ReplaceAllString(strings.Join(trimmed, "\n"), "")
+		want := "│ " + tc.title + "\n│ New in 0.10, twice.\n│\n│ More.\n\n│ plain quote"
+		if !strings.Contains(lines, want) {
+			t.Errorf("%s: want\n%s\nin\n%s", tc.marker, want, lines)
+		}
+		cells := c.Cells()
+		if got := cells[0][0]; string(got.Fg) != tc.colour {
+			t.Errorf("%s: bar %+v, want %s", tc.marker, got, tc.colour)
+		}
+		if got := cells[0][2]; string(got.Fg) != tc.colour || got.Attr&surftui.Bold == 0 {
+			t.Errorf("%s: title %+v, want bold %s", tc.marker, got, tc.colour)
+		}
+		if got := cells[1][2]; got.Fg != "" && got.Fg != "foreground" {
+			t.Errorf("%s: text %+v, want the text's own colour", tc.marker, got)
+		}
+		if got := cells[5][0]; got.Fg != "border" {
+			t.Errorf("%s: a plain quote's bar %+v, want a rule", tc.marker, got)
 		}
 	}
 }

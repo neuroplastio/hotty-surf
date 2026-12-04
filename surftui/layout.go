@@ -412,10 +412,15 @@ func (l *layout) box(n *html.Node, st box, x, y, w int, in inh) (h, used int) {
 	cx, cy := x+st.padL, y+st.padT
 	cw := max(w-st.padL-st.padR, 1)
 	if n.DataAtom == atom.Blockquote && st.padL >= 2 && l.cv != nil {
-		// A quote's bar, down its left padding, as a terminal pager draws it.
+		// A quote's bar, down its left padding, as a terminal pager draws it:
+		// a rule, or in the quote's own colour where it has one (an alert's).
+		bar := in.look | lRule
+		if fg, _ := l.colour(n); fg != "" {
+			bar = in.look
+		}
 		defer func() {
 			for j := range h {
-				l.draw(x, y+j, "│", 1, in.look|lRule, n)
+				l.draw(x, y+j, "│", 1, bar, n)
 			}
 		}()
 	}
