@@ -1136,10 +1136,10 @@ func vBar(n *html.Node, st box) bool {
 
 // fitColumns is the widths of columns whose content (want) is wider than
 // room, as a browser's automatic table layout gives them: each column
-// its longest word first, then the room left in proportion to how much
-// more each wants. Where the words don't fit either, it is their widths,
-// for the caller to take from the widest.
-func fitColumns(rows [][]*html.Node, want []int, span func(*html.Node) int, room int) []int {
+// its longest word first, a short column all it wants, then the room
+// left in proportion to how much more each wants. Where the words don't fit either, it is their widths
+// and fit is false.
+func fitColumns(rows [][]*html.Node, want []int, span func(*html.Node) int, room int) (widths []int, fit bool) {
 	least := make([]int, len(want))
 	for _, cells := range rows {
 		c := 0
@@ -1158,8 +1158,21 @@ func fitColumns(rows [][]*html.Node, want []int, span func(*html.Node) int, room
 		more += want[j] - got[j]
 	}
 	left := room - sumLeast
-	if left <= 0 || more == 0 {
-		return got
+	if left < 0 {
+		return got, false
+	}
+	// A short column (a number, a size, a flag's default) is as wide as
+	// its content first, as far as the room goes: "2.0 µs" over two
+	// rows reads worst.
+	for j := range want {
+		if want[j] <= shortColumn && want[j] > got[j] && want[j]-got[j] <= left {
+			more -= want[j] - got[j]
+			left -= want[j] - got[j]
+			got[j] = want[j]
+		}
+	}
+	if left == 0 || more == 0 {
+		return got, true
 	}
 	given := 0
 	for j := range want {
@@ -1180,8 +1193,12 @@ func fitColumns(rows [][]*html.Node, want []int, span func(*html.Node) int, room
 		}
 		got[wi]++
 	}
-	return got
+	return got, true
 }
+
+// shortColumn is the widest a column's content is for fitColumns to give
+// it all of its width before the others share the room.
+const shortColumn = 12
 
 // longestWord is the width of the widest run between spaces in n's text,
 // across its elements as inline's words glue: the least a column holding
@@ -1200,15 +1217,83 @@ func longestWord(n *html.Node) int {
 	return most
 }
 
+// A record is a table's row, for records: its cells, and whether it is
+// in the head.
+type record struct {
+	tr    *html.Node
+	cells []*html.Node
+	head  bool
+}
+
+// records lays a table too wide for its columns out as its body's rows,
+// one under another, each a list of its cells, each cell after its
+// column's heading: the heading's text bold at the left, the cell's
+// content beside it, as wide as the room leaves; a heading wider than a
+// third of the room over its cell, which is indented under it.
+// A rule is between rows. h is the rows its caption already took.
+func (l *layout) records(n *html.Node, rows []record, x, y, w, h int, in inh) (int, int) {
+	var labels []string
+	var heads []*html.Node
+	for _, r := range rows {
+		if r.head {
+			for _, th := range r.cells {
+				labels = append(labels, textOf(th))
+				heads = append(heads, th)
+			}
+			break
+		}
+	}
+	labelW := 0
+	for _, s := range labels {
+		if lw := widthOf(charsOf(s)); lw <= w/3 {
+			labelW = max(labelW, lw)
+		}
+	}
+	first := true
+	for _, r := range rows {
+		if r.head {
+			continue
+		}
+		if !first {
+			for k := 0; k < w && l.cv != nil; k++ {
+				l.draw(x+k, y+h, "─", 1, in.look|lRule, n)
+			}
+			h++
+		}
+		first = false
+		top := h
+		rin := in
+		if attr(r.tr, "data-state") == "selected" || attr(r.tr, "aria-selected") == "true" {
+			rin.look |= lBold
+		}
+		for j, td := range r.cells {
+			label := ""
+			if j < len(labels) {
+				label = labels[j]
+			}
+			vx, vw := x, w
+			if label != "" {
+				l.paint(charsOf(label), x, y+h, in.look|lBold, heads[j], n)
+				if lw := widthOf(charsOf(label)); lw <= labelW {
+					vx, vw = x+labelW+2, w-labelW-2
+				} else {
+					h++
+					vx, vw = x+2, max(w-2, 1)
+				}
+			}
+			hh, _ := l.node(td, vx, y+h, vw, rin)
+			h += max(hh, 1)
+		}
+		l.done(r.tr, rect{x, y + top, w, h - top})
+	}
+	return h, w
+}
+
 // table lays out a table: its rows' cells in columns as wide as their
 // widest cell, two cells apart, a rule under its head. Where they are
 // too wide together, fitColumns shares the room out.
 func (l *layout) table(n *html.Node, x, y, w int, in inh) (h, used int) {
-	type row struct {
-		tr    *html.Node
-		cells []*html.Node
-		head  bool
-	}
+	type row = record
 	var rows []row
 	addRow := func(tr *html.Node, head bool) {
 		if l.style(tr).display == dNone {
@@ -1301,7 +1386,11 @@ func (l *layout) table(n *html.Node, x, y, w int, in inh) (h, used int) {
 		for i, r := range rows {
 			cells[i] = r.cells
 		}
-		colW = fitColumns(cells, colW, span, w-gap*(ncols-1))
+		var fit bool
+		colW, fit = fitColumns(cells, colW, span, w-gap*(ncols-1))
+		if !fit && ncols > 1 {
+			return l.records(n, rows, x, y, w, h, in)
+		}
 	}
 	if !l.measuring {
 		sum = 0

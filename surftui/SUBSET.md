@@ -37,9 +37,12 @@ selections continue to use the focused field's keymap.
   16px, so `p-2` is a column and no row, `p-4` two columns and a row.
 - **Tables**: columns as wide as their widest cell, two cells apart, a rule
   under the head. With too little room, each column is as wide as its
-  longest word and the rest is shared out by how much wider each would
-  be, as a browser's automatic layout shares it; with too little for the
-  words, it is taken from the widest column.
+  longest word, a short one (12 cells at most) as wide as its content,
+  and the rest is shared out by how much wider each would be, as a
+  browser's automatic layout shares it. With too little room for the
+  words, the table is records: each body row a list of its cells, each
+  after its column's heading in bold (over it, indented, where the
+  heading is wider than a third of the room), a rule between rows.
   `colspan` and `rowspan` are not read.
 - **Lists** have no marker (Tailwind's preflight), but with `list-disc`
   (`• `) or `list-decimal` (`1. `).
