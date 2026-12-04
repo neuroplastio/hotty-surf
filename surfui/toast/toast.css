@@ -23,3 +23,8 @@
 .toaster .toast{touch-action:pan-y}
 .toaster .toast>:is(.toast-content,.toast-close){transition:transform .15s ease-out}
 .toaster .toast[data-swipe]>:is(.toast-content,.toast-close){transform:translateX(calc(var(--toast-swipe) * var(--hotty-cell-w, 8px)));transition:none}
+/* A swipe the host moves (data-release): the host sets its translation
+   on the toast, and its content and x pull it, as it doesn't inherit.
+   It follows the pointer while it moves, and the release animates. */
+.toaster .toast[data-release]>:is(.toast-content,.toast-close){--hotty-translate-x:inherit;translate:calc(var(--hotty-translate-x,0) * 1px) 0;opacity:calc(1 - min(.8, max(var(--hotty-translate-x,0), -1 * var(--hotty-translate-x,0)) / 300));transition:translate .2s ease-out,opacity .2s ease-out}
+.toaster .toast[data-release][data-hotty-moving]>:is(.toast-content,.toast-close){transition:none}

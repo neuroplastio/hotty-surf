@@ -12,6 +12,7 @@ import (
 	"neuroplast.io/hotty-surf"
 	"neuroplast.io/hotty-surf/internal/core/rt"
 	"neuroplast.io/hotty-surf/surfui"
+	"neuroplast.io/hotty-surf/surfui/internal/host"
 	"neuroplast.io/hotty-surf/surfui/util"
 	"neuroplast.io/hotty-surf/surfui/icon"
 )
@@ -19,8 +20,13 @@ import (
 //go:embed toast.css
 var css string
 
-// Register registers toast's CSS with r.
-func Register(r *surfui.Registry) { r.CSS("toast", css) }
+// Register registers toast's CSS with r, and makes the properties a host
+// writes on what it moves (--hotty-translate-x and the rest) not inherit
+// in the document: a toast's content pulls them from the toast it swipes.
+func Register(r *surfui.Registry) {
+	host.Register(r)
+	r.CSS("toast", css)
+}
 
 // Toast is a short notice that goes away automatically or when removed.
 type Toast struct {
@@ -301,6 +307,41 @@ func (st *State) swipeDrag(t *shownToast) func(surf.DragEvent) {
 	}
 }
 
+// swipeRelease hears a swipe the host moved (SPEC §9.11): a drag of the
+// toast, or the wheel's or a touchpad's scroll over it, that its
+// data-release threw off a side, which closes it, or settled back.
+func (st *State) swipeRelease(t *shownToast) func(surf.DragEvent) {
+	return func(d surf.DragEvent) {
+		if t.hidden || !d.End || d.Cut {
+			return
+		}
+		if d.Translation != nil && (d.Translation.X >= 4 || d.Translation.X <= -4) {
+			t.swiped = true
+		}
+		st.thrown(t, d.To)
+	}
+}
+
+func (st *State) swipeWheel(t *shownToast) func(surf.WheelEvent) {
+	return func(w surf.WheelEvent) {
+		if !t.hidden && w.End {
+			st.thrown(t, w.To)
+		}
+	}
+}
+
+// thrown closes t where its swipe went off a side.
+func (st *State) thrown(t *shownToast, to string) {
+	if to != "left" && to != "right" {
+		return
+	}
+	if t.OnClose != nil {
+		t.OnClose()
+	} else {
+		st.close(t)
+	}
+}
+
 func (t *shownToast) swipeStyle() templ.SafeCSS {
 	if t.swipe == 0 {
 		return ""
@@ -435,8 +476,14 @@ templ toasterMarkup(st *State, p Props) {
 templ toastItem(st *State, t *shownToast) {
 	{{ checkToast(ctx, t) }}
 	<div
-		{ surf.On(ctx, t.id(), surf.Drag(st.swipeDrag(t)))... }
-		data-steps={ strconv.Itoa(swipeSteps) }
+		if host.Feedback(ctx) {
+			{ surf.On(ctx, t.id(), surf.Drag(st.swipeRelease(t)), surf.Wheel(st.swipeWheel(t)))... }
+			data-release="dismiss(x 40%)"
+			data-wheel="move"
+		} else {
+			{ surf.On(ctx, t.id(), surf.Drag(st.swipeDrag(t)))... }
+			data-steps={ strconv.Itoa(swipeSteps) }
+		}
 		if t.swipe != 0 {
 			data-swipe
 			style={ t.swipeStyle() }

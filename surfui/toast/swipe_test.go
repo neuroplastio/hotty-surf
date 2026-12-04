@@ -1,10 +1,12 @@
 package toast
 
 import (
+	"strings"
 	"testing"
 
 	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-surf"
+	"neuroplast.io/hotty-surf/surftest"
 )
 
 func drag(start, end bool, x, col int) surf.DragEvent {
@@ -67,5 +69,37 @@ func TestSwipeWithoutOnCloseHides(t *testing.T) {
 	f(drag(false, true, 2, 20))
 	if len(st.toasts) != 0 && !tt.hidden {
 		t.Fatal("a swiped toast with no OnClose stayed")
+	}
+}
+
+// Under a host that moves the swipe, the toast writes dismiss and the
+// wheel's moves, and its close hears where the host threw it.
+func TestSwipeOnTheHost(t *testing.T) {
+	st := &State{}
+	closed := 0
+	st.Show(Toast{ID: "a", Title: "Saved", Duration: -1, OnClose: func() { closed++ }})
+	r := surftest.Start(t, surf.New("toast", View(st, Props{}), ""), surftest.Feedback())
+	h := r.HTML()
+	if !strings.Contains(h, `data-release="dismiss(x 40%)"`) || !strings.Contains(h, `data-wheel="move"`) || strings.Contains(h, "data-steps") {
+		t.Fatalf("markup %s", h)
+	}
+	r.Release("#toast-1", hotty.Vec2{X: 30}, hotty.Vec2{}, "back")
+	r.WheelEnd("#toast-1", hotty.Vec2{X: 20}, "back")
+	if closed != 0 {
+		t.Fatal("a swipe that went back closed the toast")
+	}
+	r.Release("#toast-1", hotty.Vec2{X: -200}, hotty.Vec2{X: -1}, "left")
+	r.WheelEnd("#toast-1", hotty.Vec2{X: 180}, "right")
+	if closed != 2 {
+		t.Fatalf("closed %d, want 2: a throw and a touchpad's swipe", closed)
+	}
+}
+
+func TestSwipeByTheProgramWithoutFeedback(t *testing.T) {
+	st := &State{}
+	st.Show(Toast{ID: "a", Title: "Saved", Duration: -1})
+	r := surftest.Start(t, surf.New("toast", View(st, Props{}), ""))
+	if h := r.HTML(); strings.Contains(h, "data-release") || !strings.Contains(h, `data-steps="20"`) {
+		t.Fatalf("markup %s", h)
 	}
 }
