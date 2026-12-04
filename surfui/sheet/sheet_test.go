@@ -19,7 +19,7 @@ func props(f surfui.Feedback, heard *[]string) Props {
 
 func TestNotches(t *testing.T) {
 	var heard []string
-	if got := notches(props(0, &heard)); got != "notches(y --sheet-top: 388, 240, 28)" {
+	if got := notches(props(0, &heard)); got != "snap(y --sheet-top: 388, 240, 28)" {
 		t.Fatal(got)
 	}
 }
@@ -42,8 +42,8 @@ func TestReleaseHeadsAndRests(t *testing.T) {
 	var heard []string
 	p := props(surfui.FeedbackRelease, &heard)
 	st := &State{}
-	st.heard(p)(surf.HeadingEvent{Heading: hotty.Heading{To: "28"}})
-	st.release(p)(surf.DragEvent{End: true, Drag: hotty.Drag{To: "240"}})
+	st.heard(p)(surf.AimEvent{To: "28"})
+	st.release(p)(surf.DragEvent{End: true, To: "240"})
 	if strings.Join(heard, ",") != "heading full,rest half" || st.At(p) != "half" {
 		t.Fatalf("heard %v, at %s", heard, st.At(p))
 	}
@@ -55,7 +55,7 @@ func TestMarkup(t *testing.T) {
 		want string
 	}{
 		{surfui.FeedbackDeltas, `data-steps="0 480"`},
-		{surfui.FeedbackRelease, `data-on="drag heading" id="sh" data-release="notches(y --sheet-top: 388, 240, 28)"`},
+		{surfui.FeedbackRelease, `data-on="drag aim" id="sh" data-release="snap(y --sheet-top: 388, 240, 28)"`},
 	} {
 		var heard []string
 		r := surftest.Start(t, surf.New("sheet", View(&State{}, props(c.f, &heard)), CSS()))

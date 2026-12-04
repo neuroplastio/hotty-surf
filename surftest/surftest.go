@@ -55,13 +55,17 @@ func Start(t testing.TB, s *surf.Surface, opts ...Option) *Rig {
 			o.set(&c)
 		}
 	}
-	h := hottytest.New(t, hottytest.Size(c.cols, c.rows))
+	caps := hottytest.DefaultCaps()
+	if c.feedback {
+		caps.Features = append(slices.Clone(caps.Features), hotty.FeatureFeedback)
+	}
+	h := hottytest.New(t, hottytest.Size(c.cols, c.rows), hottytest.Caps(hotty.Caps{Features: caps.Features}))
 	r := &Rig{t: t, host: h, s: s, faulted: map[string]bool{}}
 	// Every kept compiled instance is rendered too, and checked; the
 	// surface keeps its faults for the rig to read.
 	s.CheckCompiled(true)
 	rt.Peek.KeepFaults(s)
-	s.Attach(&resLog{w: h, r: r}, hottytest.DefaultCaps())
+	s.Attach(&resLog{w: h, r: r}, caps)
 	doc, err := s.Document()
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +82,10 @@ type Option struct {
 	set func(*config)
 }
 
-type config struct{ cols, rows int }
+type config struct {
+	cols, rows int
+	feedback   bool
+}
 
 // Size is the host's size in cells: 80×24 when not given.
 func Size(cols, rows int) Option {

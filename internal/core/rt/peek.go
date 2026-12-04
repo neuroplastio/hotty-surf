@@ -40,6 +40,10 @@ var Peek struct {
 	// KeepFaults makes the surface keep its faults for Faults, as a rig
 	// does (surftest's Start). A surface keeps none otherwise.
 	KeepFaults func(s any)
+	// Unpaced says the surface is placed without pace=1, so the host
+	// moves nothing itself (Frame.Feedback is false): surfapp's
+	// SURF_PACE=0. A surface is taken as paced otherwise.
+	Unpaced func(s any, unpaced bool)
 
 	// Snapshot writes the surface as the host has it, for a dev reload's
 	// handover; an error before its first Document.

@@ -170,8 +170,8 @@ func (st *State) release(p Props) func(surf.DragEvent) {
 	}
 }
 
-func (st *State) heard(p Props) func(surf.HeadingEvent) {
-	return func(e surf.HeadingEvent) {
+func (st *State) heard(p Props) func(surf.AimEvent) {
+	return func(e surf.AimEvent) {
 		if i := st.find(p, e.To); i >= 0 {
 			st.head(p, i)
 		}
@@ -189,7 +189,7 @@ func (st *State) find(p Props, top string) int {
 
 func notches(p Props) string {
 	var b strings.Builder
-	b.WriteString("notches(y --sheet-top: ")
+	b.WriteString("snap(y --sheet-top: ")
 	for i := range p.Detents {
 		if i > 0 {
 			b.WriteString(", ")
@@ -327,7 +327,7 @@ func box(st *State, p Props) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "section", surf.On(ctx, p.ID, surf.Drag(st.release(p)), surf.Heading(st.heard(p))))
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "section", surf.On(ctx, p.ID, surf.Drag(st.release(p)), surf.Aim(st.heard(p))))
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

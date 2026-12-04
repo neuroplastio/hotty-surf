@@ -88,9 +88,12 @@ type Surface struct {
 	// only where one asked (keepFaults); sink is OnFault's.
 	faults     []string
 	keepFaults bool
-	sink       faultSink
-	memo       map[string]any // the frames' Memo, kept from render to render
-	n          uint64         // the renders so far: the last frame's N
+	// feedback is the host's feature feedback, and unpaced says the
+	// surface is placed without pace=1 (rt.Peek.Unpaced): Frame.Feedback.
+	feedback, unpaced bool
+	sink              faultSink
+	memo              map[string]any // the frames' Memo, kept from render to render
+	n                 uint64         // the renders so far: the last frame's N
 
 	// What the host's fields hold, as far as the surface knows: what the
 	// user's events said, or what it last set (SPEC §6.4).
@@ -193,6 +196,7 @@ func (s *Surface) Attach(w io.Writer, caps hotty.Caps) {
 	s.platform = hotty.PlatformOf(caps)
 	s.legacy = caps.V == "0.8"
 	s.cell = caps.CellCSS
+	s.feedback = hotty.HasFeature(caps, hotty.FeatureFeedback)
 	s.editing = rt.Editing{}
 	// A compiled instance's keys are its platform's.
 	s.forgetInstances()

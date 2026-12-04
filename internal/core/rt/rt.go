@@ -58,8 +58,8 @@ type Handlers struct {
 	Drag, Drop     any
 	Gesture, Wheel any
 	Move           any
-	// Heading is surf.Heading's, as any.
-	Heading   any
+	// Aim is surf.Aim's, as any.
+	Aim       any
 	Secondary func(*hotty.Cell, hotty.Area)
 	// Area is the kit's, beside a View handler: it hears the element's
 	// area from each view event that has it in view (SPEC §9.5), and says
@@ -146,6 +146,11 @@ type Frame struct {
 	// CellCSS is a cell's size in CSS pixels, as the host's capabilities
 	// last said (SPEC §4); zero where they said none.
 	CellCSS hotty.Size
+	// Feedback says the host moves what is dragged, pinched or wheeled
+	// itself until the program answers (SPEC §9.11): it has the feature
+	// feedback and the surface is paced. Components then write the
+	// release policies and the rest of §9.11 rather than follow each move.
+	Feedback bool
 	// Cells says the host draws the surface in character cells (an
 	// in-process Screen: surfapp's, run's, surftea's), so components
 	// render their TUI markup (surfui.ModeOf).

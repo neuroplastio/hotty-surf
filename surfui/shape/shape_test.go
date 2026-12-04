@@ -15,7 +15,7 @@ func TestReleaseLandsOnTheGrid(t *testing.T) {
 	p := Props{Grid: 20, Feedback: surfui.FeedbackRelease, OnMove: func(id string, x, y float64) { got = append(got, x, y) }}
 	st := &State{}
 	s := Shape{ID: "a", X: 40, Y: 40, W: 100, H: 60}
-	st.released(p, s)(surf.DragEvent{End: true, Drag: hotty.Drag{Translation: [2]float64{33, -12}, HasTranslation: true}})
+	st.released(p, s)(surf.DragEvent{End: true, Translation: &hotty.Vec2{X: 33, Y: -12}})
 	if len(got) != 2 || got[0] != 80 || got[1] != 20 {
 		t.Fatalf("moved to %v, want 80 20", got)
 	}

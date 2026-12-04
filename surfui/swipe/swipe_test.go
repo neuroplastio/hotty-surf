@@ -42,8 +42,8 @@ func TestReleaseHearsTo(t *testing.T) {
 	st := &State{}
 	p := props(surfui.FeedbackRelease, &swiped, false)
 	f := st.release(p, "b")
-	f(surf.DragEvent{End: true, Drag: hotty.Drag{To: "start"}})
-	f(surf.DragEvent{End: true, Drag: hotty.Drag{To: "right"}})
+	f(surf.DragEvent{End: true, To: "back"})
+	f(surf.DragEvent{End: true, To: "right"})
 	if strings.Join(swiped, ",") != "b right" {
 		t.Fatalf("swiped %v", swiped)
 	}
@@ -55,7 +55,7 @@ func TestWheelEndHearsTo(t *testing.T) {
 	p := props(surfui.FeedbackRelease, &swiped, true)
 	f := st.wheeled(p, "a")
 	f(surf.WheelEvent{Wheel: hotty.Wheel{DX: -40, Precise: true}})
-	f(surf.WheelEvent{End: true, To: "start"})
+	f(surf.WheelEvent{End: true, To: "back"})
 	f(surf.WheelEvent{End: true, To: "left"})
 	if strings.Join(swiped, ",") != "a left" {
 		t.Fatalf("swiped %v", swiped)

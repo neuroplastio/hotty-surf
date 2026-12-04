@@ -14,6 +14,7 @@ import (
 	"neuroplast.io/hotty-go/hottyterm"
 	"neuroplast.io/hotty-surf"
 	"neuroplast.io/hotty-surf/internal/core/input"
+	"neuroplast.io/hotty-surf/internal/core/rt"
 	"neuroplast.io/hotty-surf/surfui"
 )
 
@@ -71,6 +72,7 @@ func host(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan 
 	pace := hotty.On
 	if os.Getenv("SURF_PACE") == "0" {
 		pace = hotty.Off
+		rt.Peek.Unpaced(s, true)
 	}
 	place := func() error {
 		z := t.Size()

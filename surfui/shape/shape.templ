@@ -95,8 +95,8 @@ func (st *State) drag(p Props, s Shape) func(surf.DragEvent) {
 
 func (st *State) released(p Props, s Shape) func(surf.DragEvent) {
 	return func(d surf.DragEvent) {
-		if d.End && !d.Cut && d.HasTranslation {
-			st.put(p, s, d.Translation[0], d.Translation[1])
+		if d.End && !d.Cut && d.Translation != nil {
+			st.put(p, s, d.Translation.X, d.Translation.Y)
 		}
 	}
 }

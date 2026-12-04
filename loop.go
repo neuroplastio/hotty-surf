@@ -405,28 +405,24 @@ func (s *Surface) event(e hotty.Event) error {
 		ran = s.dragged(e)
 	case hotty.EventGestureStart, hotty.EventGesture, hotty.EventGestureEnd:
 		ran = s.gestured(e)
-	case hotty.EventCoastEnd:
-		if h := on.Get(e.Target); h != nil && e.Drag != nil {
+	case hotty.EventCoastCancel:
+		if h := on.Get(e.Target); h != nil {
 			if fn, ok := h.Drag.(func(DragEvent)); ok {
-				fn(DragEvent{ID: e.Target, Mods: e.Mods, Finger: -1, Coast: true, Drag: *e.Drag})
+				fn(DragEvent{ID: e.Target, Mods: e.Mods, Finger: -1, CoastCancel: true, Translation: e.Translation})
 				ran = true
 			}
 		}
 	case hotty.EventWheel:
 		if h := on.Get(e.Target); h != nil && e.Wheel != nil {
 			if fn, ok := h.Wheel.(func(WheelEvent)); ok {
-				fn(WheelEvent{Mods: e.Mods, Wheel: *e.Wheel})
+				fn(WheelEvent{Mods: e.Mods, Wheel: *e.Wheel, Offset: e.Offset})
 				ran = true
 			}
 		}
 	case hotty.EventWheelEnd:
 		if h := on.Get(e.Target); h != nil {
 			if fn, ok := h.Wheel.(func(WheelEvent)); ok {
-				w := WheelEvent{Mods: e.Mods, End: true}
-				if e.Drag != nil {
-					w.Translation, w.To = e.Drag.Translation, e.Drag.To
-				}
-				fn(w)
+				fn(WheelEvent{Mods: e.Mods, End: true, Translation: e.Translation, To: e.To})
 				ran = true
 			}
 		}
@@ -436,6 +432,13 @@ func (s *Surface) event(e hotty.Event) error {
 		if e.Changed != nil {
 			if cell := hotty.Merge(hotty.Caps{CellCSS: s.cell}, *e.Changed).CellCSS; cell != s.cell {
 				s.cell, ran = cell, true
+			}
+			var had []string
+			if s.feedback {
+				had = []string{hotty.FeatureFeedback}
+			}
+			if fb := hotty.HasFeature(hotty.Merge(hotty.Caps{Features: had}, *e.Changed), hotty.FeatureFeedback); fb != s.feedback {
+				s.feedback, ran = fb, true
 			}
 		}
 	case hotty.EventFocus:
@@ -473,10 +476,10 @@ func (s *Surface) event(e hotty.Event) error {
 		ran = s.hover(t)
 	case hotty.EventView:
 		ran = s.viewed(e.View)
-	case hotty.EventHeading:
-		if h := on.Get(e.Target); h != nil && e.Heading != nil {
-			if fn, ok := h.Heading.(func(HeadingEvent)); ok {
-				fn(HeadingEvent{ID: e.Target, Heading: *e.Heading})
+	case hotty.EventAim:
+		if h := on.Get(e.Target); h != nil {
+			if fn, ok := h.Aim.(func(AimEvent)); ok {
+				fn(AimEvent{ID: e.Target, To: e.To})
 				ran = true
 			}
 		}
@@ -567,7 +570,7 @@ func (s *Surface) dragged(e hotty.Event) bool {
 	if e.HasFinger {
 		finger = e.Finger
 	}
-	d := DragEvent{Over: e.Target, Mods: e.Mods, Finger: finger, Cut: e.Cut}
+	d := DragEvent{Over: e.Target, Mods: e.Mods, Finger: finger, Cut: e.Cut, Translation: e.Translation, Velocity: e.Velocity, To: e.To}
 	// An active modal confines the pointer as it does the keyboard: a drag
 	// of an element behind it (one that began before it opened) ends
 	// without a word and isn't lifted (no dragging class), and a Drop
@@ -675,7 +678,7 @@ func (s *Surface) gestured(e hotty.Event) bool {
 	if !ok {
 		return false
 	}
-	fn(GestureEvent{Start: e.Kind == hotty.EventGestureStart, End: e.Kind == hotty.EventGestureEnd, Mods: g.mods, Pointer: g.pointer, Gesture: *e.Gesture})
+	fn(GestureEvent{Start: e.Kind == hotty.EventGestureStart, End: e.Kind == hotty.EventGestureEnd, Mods: g.mods, Pointer: g.pointer, Gesture: *e.Gesture, Translation: e.Translation, Origin: e.Origin, To: e.To})
 	return true
 }
 
