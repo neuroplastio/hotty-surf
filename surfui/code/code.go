@@ -164,7 +164,9 @@ func lex(src, lang string) [][]token {
 	src = lineEnds.Replace(src)
 	src = strings.ReplaceAll(strings.TrimRight(src, "\n"), "\t", "    ")
 	var toks []chroma.Token
+	shell := false
 	if l := lexers.Get(lang); l != nil && lang != "" {
+		shell = shells[l.Config().Name]
 		if it, err := chroma.Coalesce(l).Tokenise(nil, src+"\n"); err == nil {
 			toks = it.Tokens()
 		}
@@ -174,8 +176,19 @@ func lex(src, lang string) [][]token {
 	}
 	out := [][]token{nil}
 	pending := "" // spaces waiting for the next token on the line
+	// command says a shell's next word is a command's name: at a line's
+	// start, and after | ; & ( and the keywords that start one.
+	command := true
 	for _, t := range toks {
 		kind := kindOf(t.Type)
+		if shell {
+			// A shell's lexer takes a builtin's name for one wherever it
+			// is: as an argument (go test, systemctl enable) it is plain.
+			if t.Type.InSubCategory(chroma.NameBuiltin) && !command {
+				kind = ""
+			}
+			command = startsCommand(t, command)
+		}
 		for i, part := range strings.Split(t.Value, "\n") {
 			if i > 0 {
 				end(&out, &pending)
@@ -214,6 +227,35 @@ func end(out *[][]token, pending *string) {
 	}
 	*pending = ""
 }
+
+// startsCommand says whether the word after t is a command's name, given
+// whether t's was (was): white space keeps it, a line's end, an operator
+// or a keyword that runs a command sets it, any other word ends it.
+func startsCommand(t chroma.Token, was bool) bool {
+	v := strings.TrimRight(t.Value, " \t")
+	switch {
+	case strings.TrimSpace(t.Value) == "":
+		return was || strings.Contains(t.Value, "\n")
+	case strings.HasSuffix(t.Value, "\n") && !strings.HasSuffix(v, "\\\n"):
+		return true
+	case t.Type.InCategory(chroma.Keyword):
+		switch strings.TrimSpace(v) {
+		case "then", "do", "else", "time", "!", "if", "while", "until", "exec", "sudo":
+			return true
+		}
+		return false
+	}
+	if t.Type.InCategory(chroma.Operator) || t.Type.InCategory(chroma.Punctuation) {
+		switch strings.TrimSpace(v) {
+		case "|", "||", "&&", ";", "&", "(", "$(", "`", "{":
+			return true
+		}
+	}
+	return false
+}
+
+// shells are the lexers, by name, whose builtins are drawn plain (lex).
+var shells = map[string]bool{"Bash": true, "Bash Session": true, "PowerShell": true, "Fish": true, "Tcsh": true}
 
 func kindOf(t chroma.TokenType) string {
 	switch {

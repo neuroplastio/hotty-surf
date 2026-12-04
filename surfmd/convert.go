@@ -55,6 +55,8 @@ type converter struct {
 	src   []byte
 	cells bool
 	imgs  []mdImage
+	// heading is set while a heading's inlines are written.
+	heading bool
 }
 
 // entry is a source's markup, its images still to resolve.
@@ -94,7 +96,9 @@ func (c *converter) block(w util.BufWriter, n ast.Node) error {
 			w.WriteString(` class="` + headingClass[level] + `"`)
 		}
 		w.WriteString(">")
+		c.heading = true
 		c.inlines(w, n)
+		c.heading = false
 		w.WriteString("</" + h + ">")
 		if c.cells && level == 1 {
 			w.WriteString("<hr></div>")
@@ -163,13 +167,16 @@ func (c *converter) code(w util.BufWriter, n ast.Node, lang string) error {
 }
 
 // headingClass is a heading's colour in the cells, where every level is
-// as large as the text: the title and a section in the accent, the
-// levels below in the text's, a subsection's subsections muted.
-var headingClass = [7]string{1: "text-primary", 2: "text-primary", 3: "text-foreground", 4: "text-muted-foreground", 5: "text-muted-foreground", 6: "text-muted-foreground"}
+// as large as the text: the title and a section in the accent, a
+// subsection in a colour of its own, the levels below in the text's and
+// then muted.
+var headingClass = [7]string{1: "text-primary", 2: "text-primary", 3: "text-chart-4", 4: "text-foreground", 5: "text-muted-foreground", 6: "text-muted-foreground"}
 
-// codeClass is an inline code span's colour in the cells, where its face
-// is the text's.
-const codeClass = "text-chart-2"
+// codeClass is an inline code span's look in the cells, where its face
+// is the text's: a colour of its own on the muted ground, which shows
+// where it starts and ends, and the spaces it holds. In a heading it
+// keeps the heading's colour.
+const codeClass, headingCodeClass = "text-chart-2 bg-muted", "bg-muted"
 
 // linkClass is a link's colour in the cells, besides its underline.
 const linkClass = "text-primary"
@@ -297,7 +304,11 @@ func (c *converter) inline(w util.BufWriter, n ast.Node) {
 		}
 	case *ast.CodeSpan:
 		if c.cells {
-			w.WriteString(`<code class="` + codeClass + `">`)
+			class := codeClass
+			if c.heading {
+				class = headingCodeClass
+			}
+			w.WriteString(`<code class="` + class + `">`)
 		} else {
 			w.WriteString("<code>")
 		}

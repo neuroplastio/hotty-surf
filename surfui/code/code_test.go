@@ -61,6 +61,17 @@ func TestBlockLangs(t *testing.T) {
 	}
 }
 
+// A shell's builtin is highlighted as a command's name, and plain as an
+// argument.
+func TestBlockShellBuiltins(t *testing.T) {
+	out := render(t, "echo hi\ngo test ./...\nls | wc -l && cd /", "sh", 0)
+	for _, w := range []string{`<div><span class="font-medium">echo</span>`, `<div>go test ./...</div>`, `<span class="font-medium"> cd</span>`} {
+		if !strings.Contains(out, w) {
+			t.Errorf("no %q in\n%s", w, out)
+		}
+	}
+}
+
 // The lines reach the host as they were written: no line break or
 // indentation is lost on the way.
 func TestBlockOnSurface(t *testing.T) {
