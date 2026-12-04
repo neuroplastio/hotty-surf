@@ -58,7 +58,9 @@ type Handlers struct {
 	Drag, Drop     any
 	Gesture, Wheel any
 	Move           any
-	Secondary      func(*hotty.Cell, hotty.Area)
+	// Heading is surf.Heading's, as any.
+	Heading   any
+	Secondary func(*hotty.Cell, hotty.Area)
 	// Area is the kit's, beside a View handler: it hears the element's
 	// area from each view event that has it in view (SPEC §9.5), and says
 	// whether that changed what it renders: a canvas sizes its steps in

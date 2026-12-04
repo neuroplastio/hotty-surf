@@ -75,6 +75,8 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 			on = append(on, "path")
 		case kindMove:
 			on = append(on, "move")
+		case kindHeading:
+			on = append(on, headingOn)
 		}
 	}
 	if len(on) > 0 {
@@ -161,6 +163,8 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 			e.Wheel = h.fn
 		case kindMove:
 			e.Move = h.fn
+		case kindHeading:
+			e.Heading = h.fn
 		case kindContextMenu:
 			if e.Secondary != nil {
 				f.Faults = append(f.Faults, "surf.On: the id "+id+" has two context-menu handlers (Secondary or ContextMenu): give it one")
@@ -206,7 +210,7 @@ func On(ctx context.Context, id string, hs ...Handler) templ.Attributes {
 // A Handler is one of an element's handlers, for [On]. Click, Clicks,
 // Input, Check, Key, Focus, Outside, Hover, View, Submit, Drag, Drop,
 // Gesture, Wheel, Move, ClickAt, ContextMenu and Secondary, AuxClick,
-// RightButton and Path make them.
+// RightButton, Path and Heading make them.
 type Handler struct {
 	kind kind
 	fn   any      // the func the kind takes; nil is no handler
@@ -239,6 +243,7 @@ const (
 	kindMove
 	kindClickAt
 	kindContextMenu
+	kindHeading
 )
 
 // handler is fn as a Handler of kind k, or no handler when absent (a nil
@@ -540,13 +545,21 @@ type DragEvent struct {
 	// the host lost the pointer. A whiteboard drops the stroke a pinch cut
 	// short, and keeps one the user let go of.
 	Cut bool
+	// Coast is true, with Start and End false, for a coast after the
+	// release that a press, the wheel, a key or a new document cut short
+	// (data-coast): Translation is where it stopped, counted
+	// as the End's was, and the app moves the view there.
+	Coast bool
 	// Drag is where the pointer is, as hotty-go reads the host's detail:
 	// its cell (Col, Row, counted from the surface's top left and going
 	// on past its edges), its step in ID's box (X, Y) and its step in
 	// Over's (TX, TY), each with whether the host said it (HasX, …). Steps
 	// are counted only for an element with data-steps (below, Drag). On
 	// an element with Path, Points are every move since the event before,
-	// the last at X, Y, and Pressure a pen's at each.
+	// the last at X, Y, and Pressure a pen's at each. At the End,
+	// Translation is how far the pointer moved from where the drag began,
+	// and Velocity how fast it was let go, in CSS pixels and pixels per
+	// millisecond, and To where an element with data-release settled.
 	hotty.Drag
 }
 
@@ -621,7 +634,7 @@ type GestureEvent struct {
 	// Gesture is where the fingers' centre is, its cell (Col, Row) and its
 	// step in the element (X, Y, each with whether the host said it: HasX,
 	// HasY; for an element with data-steps), with the
-	// transform since the start: Scale and Angle, 1 and 0 at the Start.
+	// transform since the start: Scale and Rotation, 1 and 0 at the Start.
 	// Each call carries the whole transform, never a change, so a view
 	// applies it to the view it had at the Start.
 	hotty.Gesture
@@ -653,6 +666,13 @@ type WheelEvent struct {
 	// on an element with data-steps), and whether the device scrolls by
 	// pixels (Precise: a touchpad) or by a wheel's notches.
 	hotty.Wheel
+	// End is true, and Wheel zero, once the wheels stop on an element
+	// with data-wheel="move": Translation is how far the host showed them
+	// move it, in CSS pixels, and To where its data-release settled it,
+	// as a DragEvent's End says them.
+	End         bool
+	Translation [2]float64
+	To          string
 }
 
 // Wheel makes the element take the wheel (data-on wheel) and calls fn
@@ -783,4 +803,25 @@ func Autofocus(ctx context.Context, id string) {
 	if f := rt.From(ctx); f != nil {
 		f.Focus = id
 	}
+}
+
+// headingOn is the heading report's name in data-on.
+const headingOn = "heading"
+
+// A HeadingEvent is where an element with data-release being dragged
+// would settle if it were let go now, as Heading's handler hears it.
+type HeadingEvent struct {
+	// ID is the element whose On has the handler, the one dragged.
+	ID string
+	// Heading's To is where a release would settle now, as data-release
+	// writes it and a DragEvent's To says it at the End.
+	hotty.Heading
+}
+
+// Heading calls fn while an element with data-release is dragged, each
+// time where a release would settle changes: a sheet pulled past a
+// detent loads its list while the finger is still down. A paced surface
+// hears the last of a run.
+func Heading(fn func(HeadingEvent)) Handler {
+	return handler(kindHeading, fn, fn == nil)
 }

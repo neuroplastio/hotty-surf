@@ -405,10 +405,28 @@ func (s *Surface) event(e hotty.Event) error {
 		ran = s.dragged(e)
 	case hotty.EventGestureStart, hotty.EventGesture, hotty.EventGestureEnd:
 		ran = s.gestured(e)
+	case hotty.EventCoastEnd:
+		if h := on.Get(e.Target); h != nil && e.Drag != nil {
+			if fn, ok := h.Drag.(func(DragEvent)); ok {
+				fn(DragEvent{ID: e.Target, Mods: e.Mods, Finger: -1, Coast: true, Drag: *e.Drag})
+				ran = true
+			}
+		}
 	case hotty.EventWheel:
 		if h := on.Get(e.Target); h != nil && e.Wheel != nil {
 			if fn, ok := h.Wheel.(func(WheelEvent)); ok {
 				fn(WheelEvent{Mods: e.Mods, Wheel: *e.Wheel})
+				ran = true
+			}
+		}
+	case hotty.EventWheelEnd:
+		if h := on.Get(e.Target); h != nil {
+			if fn, ok := h.Wheel.(func(WheelEvent)); ok {
+				w := WheelEvent{Mods: e.Mods, End: true}
+				if e.Drag != nil {
+					w.Translation, w.To = e.Drag.Translation, e.Drag.To
+				}
+				fn(w)
 				ran = true
 			}
 		}
@@ -455,6 +473,13 @@ func (s *Surface) event(e hotty.Event) error {
 		ran = s.hover(t)
 	case hotty.EventView:
 		ran = s.viewed(e.View)
+	case hotty.EventHeading:
+		if h := on.Get(e.Target); h != nil && e.Heading != nil {
+			if fn, ok := h.Heading.(func(HeadingEvent)); ok {
+				fn(HeadingEvent{ID: e.Target, Heading: *e.Heading})
+				ran = true
+			}
+		}
 	case hotty.EventMove:
 		if h := on.Get(e.Target); h != nil && e.Move != nil {
 			if fn, ok := h.Move.(func(MoveEvent)); ok {

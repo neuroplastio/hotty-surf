@@ -20,7 +20,7 @@ import (
 func pacedKind(k string) bool {
 	switch k {
 	case hotty.EventDrag, hotty.EventMove, hotty.EventWheel, hotty.EventGesture, hotty.EventHover,
-		hotty.EventInput, hotty.EventCaret, hotty.EventView, hotty.EventFit:
+		hotty.EventInput, hotty.EventCaret, hotty.EventView, hotty.EventFit, hotty.EventHeading:
 		return true
 	}
 	return false
