@@ -2243,3 +2243,42 @@ the id. a=del for ids no document names any more is not done: several
 surfaces on one connection share its resources, and one surface can't
 tell that another stopped naming an id.
 
+
+## Local feedback (hotty 0.12)
+
+A host with the feature `feedback` (SPEC §9.11) moves what is dragged
+itself and tells the program where it went: the translation, the
+velocity, the release's `to`. surf carries these on the events it had
+(DragEvent, GestureEvent, WheelEvent), not on new ones, since a program
+that ignores them still hears the drag it heard before; aim is new, as a
+handler of its own.
+
+The kit chooses by itself. rt.Frame.Feedback is the host's feature on a
+paced surface (an unpaced one, SURF_PACE=0, has the program follow each
+move, which is what it was asked for), and a component writes
+`data-release` and the rest only under it. There is no Props.Feedback: a
+component that rendered both ways at the app's word would show a drag
+twice, or not at all, on the wrong host.
+
+The host writes --hotty-translate-x and the rest on the element it
+moves. A component's Register makes them not inherit (internal/host), and
+the component pulls them with `inherit` into one child, so a frame
+restyles that child and nothing under it.
+
+- toast: a toast swiped away on the host (`dismiss(x 40%)`, and the
+  wheel across), closing through OnClose; swipe, its own component in the
+  spike, is gone.
+- bottomsheet: the sheet's detents as `snap(y --bottomsheet-offset: …)`,
+  with aim lighting the one a pull would settle on.
+- board: shapes on a grid (`grid(n)`). The program snaps the
+  translation, not the absolute place, so a shape off the grid moves by
+  whole steps as the host showed it.
+- canvas: the host pans it with a coast, pinches it within data-zoom's
+  bounds to its snaps, and scrolls it with the wheel; the canvas commits
+  where it was left. The viewport of the spike is in it (tiles, the
+  overscan's sentinels, Region), so that an app has one component for a
+  whiteboard and a map. The tool's drags are on a layer of their own,
+  with the host's ink; the other buttons, the menu and the hover stay on
+  the canvas, so they reach it over the app's own draggable children.
+  0.11's SVG under the children is a div: the children are the world's,
+  placed in its units, and an app that draws SVG brings its own.
