@@ -56,7 +56,7 @@ Its design is gov NEIO-15 as rewritten for v0.7 (`v0.7.0` is tagged; v0.6's
   - `surfkey`: `Option` and keymap/edit-shortcut presets for `surf.Bind`
   - `surfui`: UI foundation (`Registry`, `Variant`, `Size`, `Mode`, `KeyScope`)
   - `surfui/util`: component-authoring helpers (`MergeAttrs`, `Popup`, `Group`, `Scope*`, `KittyImageSequence`)
-  - `surfui/<component>`: 43 self-contained components, each with a `story/` subpackage
+  - `surfui/<component>`: 45 self-contained components, each with a `story/` subpackage
   - `surfapp`: standalone terminal / `js/wasm` runner (`surfapp.Run`)
   - `surftui`: character-cell fallback renderer (`surftui.Screen`)
   - `surfdev` and `surfdev/reloader`: live reload (child hook and parent reloader)

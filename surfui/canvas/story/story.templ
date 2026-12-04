@@ -173,10 +173,10 @@ func (c *chart) drop(d surf.DragEvent) {
 
 // pinStyle places the pin, moved by the host while it is dragged: the
 // world is scaled, so the host's translation, on screen, is divided by
-// the zoom the world has (--canvas-s).
+// the canvas's zoom (--canvas-zoom).
 func (c *chart) pinStyle() templ.SafeCSS {
 	return templ.SafeCSS("position:absolute;padding:0 8px;border-radius:4px;background:var(--primary);color:var(--primary-foreground);left:" + num(c.pin[0]) + "px;top:" + num(c.pin[1]) + "px;" +
-		"translate:calc(var(--hotty-translate-x,0) / var(--canvas-s) * 1px) calc(var(--hotty-translate-y,0) / var(--canvas-s) * 1px)")
+		"translate:calc(var(--hotty-translate-x,0) / var(--canvas-zoom) * 1px) calc(var(--hotty-translate-y,0) / var(--canvas-zoom) * 1px)")
 }
 
 // pinAttrs make the pin draggable where the host moves it; a host that

@@ -6,7 +6,7 @@ guides live in `docs/`, and API design rationale lives in `api/notes.md`.
 ## Module layout
 
 - **Public `surf*` packages**: `surf` (root), `surfkey`, `surfui` (`surfui/util`,
-  43 `surfui/<component>` packages), `surfapp`, `surftui`, `surfdev`
+  45 `surfui/<component>` packages), `surfapp`, `surftui`, `surfdev`
   (`surfdev/reloader`), `surftest`, and the `surftea` and `surfmd` submodules.
 - **`internal/core/`**: runtime internals shared by `surf`, `surfkey`, and
   `surfui` — `rt`, `input`, `keybind`, `keycap`, `keydefault`, `cssclass`,
@@ -198,7 +198,7 @@ wire (`surfapp/dev_js.go`). `hotty-surf shot` runs headless via
   `KitOn`/`Scope*Attrs`, `KittyImageSequence`).
 - **`surfui/internal/{listgroup,modal,style}`** holds private helpers shared by
   multiple components and the CSS build script.
-- **`surfui/<component>`** (43 packages) each own a single self-contained
+- **`surfui/<component>`** (45 packages) each own a single self-contained
   `.templ` component, optional embedded `.css`, explicit `Register`, and a
   co-located `surfui/<component>/story/story.templ` showcase registered in
   `internal/book/stories`.

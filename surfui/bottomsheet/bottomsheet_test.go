@@ -82,3 +82,20 @@ func TestByTheProgram(t *testing.T) {
 		t.Fatalf("markup %s", h)
 	}
 }
+
+// A pull the app refused aims again at the next: each pull's aim starts
+// where the sheet rests.
+func TestAimAfterARefusedPull(t *testing.T) {
+	a := &app{}
+	p := a.props()
+	p.OnChange = func(n string) { a.heard = append(a.heard, "refuse "+n) }
+	pull, aim := a.st.released(p), a.st.aimed(p)
+	for range 2 {
+		pull(surf.DragEvent{Start: true})
+		aim(surf.AimEvent{ID: "sh", To: "0"})
+		pull(surf.DragEvent{End: true, To: "0"})
+	}
+	if got := strings.Join(a.heard, ","); got != "aim full,refuse full,aim full,refuse full" {
+		t.Fatalf("heard %s", got)
+	}
+}

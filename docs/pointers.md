@@ -34,7 +34,7 @@ template never writes them.
   A touch drags only where `touch-action` pans nothing (SPEC §9.1).
 - **`surf.Gesture`** hears two fingers on the element, or a touchpad's
   pinch over it: a `GestureEvent` from its Start to its End, each with
-  the whole transform since the start (`Scale`, `Angle`), where the
+  the whole transform since the start (`Scale`, `Rotation`), where the
   fingers' centre is (`Col`, `Row`, and `X`, `Y` on an element with
   `data-steps`), and its start's `Mods` and `Pointer`. Over it, two
   fingers are never the host's.
@@ -133,7 +133,7 @@ What it does by default:
   is past it before the program answers. `State.Region` is the world sent
   and its level, for an app that culls its own children by it.
 
-# Local feedback
+## Local feedback
 
 hotty 0.12's host with the feature `feedback` (SPEC §9.11) moves what is
 dragged itself, at once, and holds it until the program answers: no round
@@ -157,7 +157,7 @@ program's otherwise, as on 0.11. An app writes nothing for it.
   `State.OnHost()`: where it is true, they have `data-release` (`stay`,
   `grid(n)`) and commit at the drag's End, dividing the host's
   translation by the zoom, and pull `--hotty-translate-x` and `-y`
-  divided by `--canvas-s` into their `translate`. The middle button, the
+  divided by `--canvas-zoom` into their `translate`. The middle button, the
   context menu and the wheel over them are still the canvas's.
 - **Tests:** `surftest.Feedback()` starts a rig on such a host, and
   `Rig.Release`, `PinchRelease`, `WheelMove`, `WheelEnd`, `CoastCancel`

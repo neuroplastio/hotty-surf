@@ -678,7 +678,10 @@ func (s *Surface) gestured(e hotty.Event) bool {
 	if !ok {
 		return false
 	}
-	fn(GestureEvent{Start: e.Kind == hotty.EventGestureStart, End: e.Kind == hotty.EventGestureEnd, Mods: g.mods, Pointer: g.pointer, Gesture: *e.Gesture, Translation: e.Translation, Origin: e.Origin, To: e.To})
+	d := e.Gesture
+	fn(GestureEvent{Start: e.Kind == hotty.EventGestureStart, End: e.Kind == hotty.EventGestureEnd, Mods: g.mods, Pointer: g.pointer,
+		Col: d.Col, Row: d.Row, X: d.X, Y: d.Y, HasX: d.HasX, HasY: d.HasY, Scale: d.Scale, Rotation: d.Rotation, Fingers: d.Fingers,
+		Translation: e.Translation, Origin: e.Origin, To: e.To})
 	return true
 }
 

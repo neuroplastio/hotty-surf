@@ -95,7 +95,9 @@ type Props struct {
 	Ink string
 	// Hand makes the mouse's left button and one finger pan, a hand tool,
 	// where they are otherwise the app's tool. A pen is the tool either
-	// way, and the middle button always pans.
+	// way where the program moves the view; on a host that moves it, Hand
+	// pans with every pointer, a pen's too, as the host routes a press
+	// before it knows the pointer's kind. The middle button always pans.
 	Hand bool
 	// RightButton gives the mouse's right button to the tool as a drag
 	// (Drag.Button 2, a whiteboard's eraser), where it otherwise opens
@@ -233,9 +235,11 @@ type State struct {
 	w, h       float64
 	zmin, zmax float64
 	// from is the camera at the start of a pan or a pinch the host moves;
-	// coast is when a coast it carries on with is over.
-	from  Camera
-	coast time.Time
+	// coast is when a coast it carries on with is over; wheelAt is where
+	// the pointer was at the last Ctrl wheel the host zoomed by.
+	from    Camera
+	coast   time.Time
+	wheelAt hotty.Vec2
 	tiles tiles
 	cut   tiling
 	host  bool
@@ -320,16 +324,22 @@ func (st *State) drawing(s [2]float64) (float64, float64) {
 	return (s[0] - c.X) / c.Zoom, (s[1] - c.Y) / c.Zoom
 }
 
-// View renders a Canvas over the drawing in its children: SVG elements
-// (paths, groups, shapes), in the drawing's units, which the canvas pans
-// and zooms as one with an SVG transform. The canvas takes its size from
-// what holds it (Class sizes it), and takes the keyboard when pressed
-// (tabindex="0"): 0 goes home, + or = and - zoom about its centre, and the
-// arrows pan. A surfui.KeyScope around it takes any of them first. Its
-// keys are then the surface's, so an app whose keys come from the
-// terminal binds them in a KeyScope around the canvas too.
+// View renders a Canvas over the world in its children: the app's
+// elements, placed absolutely in the world's units (left, top, width and
+// height in CSS pixels at zoom 1), which the canvas pans and zooms as one
+// with a CSS transform of the world's box, under any tiles Props.Draw
+// draws. A drawing in SVG is the app's own <svg> in the world (one with
+// overflow visible at the origin keeps the world's units): 0.11's bare
+// <path> and <g> children, which the canvas wrapped in its SVG, are
+// wrapped in one now. The canvas takes its size from what holds it
+// (Class sizes it), and takes the keyboard when pressed (tabindex="0"): 0
+// goes home, + or = and - zoom about its centre, and the arrows pan. A
+// surfui.KeyScope around it takes any of them first. Its keys are then
+// the surface's, so an app whose keys come from the terminal binds them
+// in a KeyScope around the canvas too.
 //
-// In cells, which draw no SVG, the canvas is a line that says its zoom.
+// In cells the canvas is a line that says its zoom: it renders no world,
+// whose places the cells can't keep.
 //
 // The canvas measures itself in cells, as the host lays it out, and in
 // pixels by the host's cell (cellcss, SPEC §4), whose changes it follows:
@@ -557,8 +567,10 @@ func (v *view) attrs(ctx context.Context) templ.Attributes {
 		a["data-release"] = "coast"
 		a["data-wheel"] = "move"
 		a["data-zoom"] = v.zoomBounds()
-		a["style"] = "--canvas-zoom:" + num(v.st.Camera().Zoom, 6)
 	}
+	// The camera's zoom, which the world scales by, and data-zoom's
+	// property: the host reads the zoom from it.
+	a["style"] = "--canvas-zoom:" + num(v.st.Camera().Zoom, 6)
 	return a
 }
 
@@ -963,9 +975,22 @@ func (v *view) pinched(g surf.GestureEvent) {
 
 // wheeled commits each round of wheels the host moved the view by, as it
 // moved it: a scroll pans it the other way, and Ctrl with the wheel zooms
-// it about the pointer, within the bounds.
+// it about the pointer, within the bounds. At their rest, a touchpad's
+// pinch settles on the snap the host picked (wheelend's to), about the
+// pointer of the last wheel.
 func (v *view) wheeled(w surf.WheelEvent) {
-	if w.End || !finite(w.DX, w.DY) {
+	if w.End {
+		n, err := strconv.ParseFloat(w.To, 64)
+		if w.To == "" || err != nil || !(n > 0) || !finite(n) {
+			return
+		}
+		c, o := v.st.Camera(), v.st.wheelAt
+		z := v.st.clampZoom(n)
+		f := z / c.Zoom
+		v.st.cam = Camera{X: o.X + f*(c.X-o.X), Y: o.Y + f*(c.Y-o.Y), Zoom: z}
+		return
+	}
+	if !finite(w.DX, w.DY) {
 		return
 	}
 	c := v.st.Camera()
@@ -981,6 +1006,7 @@ func (v *view) wheeled(w surf.WheelEvent) {
 	if w.Offset != nil && finite(w.Offset.X, w.Offset.Y) {
 		o = *w.Offset
 	}
+	v.st.wheelAt = o
 	z := v.st.clampZoom(c.Zoom * f)
 	f = z / c.Zoom
 	v.st.cam = Camera{X: o.X + f*(c.X-o.X), Y: o.Y + f*(c.Y-o.Y), Zoom: z}
@@ -990,7 +1016,7 @@ func (v *view) wheeled(w surf.WheelEvent) {
 // the host's properties too.
 func (v *view) worldStyle() templ.SafeCSS {
 	c := v.st.Camera()
-	return templ.SafeCSS("--canvas-x:" + num(c.X, 2) + ";--canvas-y:" + num(c.Y, 2) + ";--canvas-s:" + num(c.Zoom, 6))
+	return templ.SafeCSS("--canvas-x:" + num(c.X, 2) + ";--canvas-y:" + num(c.Y, 2))
 }
 
 func (v *view) reached(t Tile) func(bool) { return v.st.tiles.reached(v.st.cut, t) }
@@ -1012,29 +1038,30 @@ templ canvasMarkup(v *view) {
 	>
 		if surfui.ModeOf(ctx) != surfui.ModeHotty {
 			<span>{ "canvas " + v.zoom() }</span>
-		}
-		if v.fb {
-			<div class="canvas-tool" { v.toolAttrs(ctx)... }></div>
-		}
-		<div class="canvas-world" style={ v.worldStyle() }>
-			<div class="canvas-tiles">
-				if v.p.Draw != nil {
-					for _, t := range v.st.tiles.drawn(v.st.cut, v.st.tiles.list()) {
-						<div id={ tileID(v.p.ID, t) } class="canvas-tile" style={ v.st.cut.box(t) }>
-							@v.p.Draw(t)
-						</div>
+		} else {
+			if v.fb {
+				<div class="canvas-tool" { v.toolAttrs(ctx)... }></div>
+			}
+			<div class="canvas-world" style={ v.worldStyle() }>
+				<div class="canvas-tiles">
+					if v.p.Draw != nil {
+						for _, t := range v.st.tiles.drawn(v.st.cut, v.st.tiles.list()) {
+							<div id={ tileID(v.p.ID, t) } class="canvas-tile" style={ v.st.cut.box(t) }>
+								@v.p.Draw(t)
+							</div>
+						}
 					}
-				}
-				for _, t := range v.st.tiles.drawn(v.st.cut, v.st.tiles.sentinels()) {
-					<i
-						{ surf.On(ctx, sentinelID(v.p.ID, t), surf.View(v.reached(t)))... }
-						data-view-margin={ v.st.cut.margin() }
-						class="canvas-sentinel"
-						style={ v.st.cut.box(t) }
-					></i>
-				}
+					for _, t := range v.st.tiles.drawn(v.st.cut, v.st.tiles.sentinels()) {
+						<i
+							{ surf.On(ctx, sentinelID(v.p.ID, t), surf.View(v.reached(t)))... }
+							data-view-margin={ v.st.cut.margin() }
+							class="canvas-sentinel"
+							style={ v.st.cut.box(t) }
+						></i>
+					}
+				</div>
+				{ children... }
 			</div>
-			{ children... }
-		</div>
+		}
 	</div>
 }

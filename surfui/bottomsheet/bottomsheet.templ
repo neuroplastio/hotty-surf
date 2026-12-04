@@ -152,8 +152,14 @@ func (st *State) drag(p Props) func(surf.DragEvent) {
 	}
 }
 
-func released(p Props) func(surf.DragEvent) {
+// released hears a pull the host moved: its aim starts where the sheet
+// rests, so OnAim hears the first detent a pull aims at, a refused pull's
+// included.
+func (st *State) released(p Props) func(surf.DragEvent) {
 	return func(d surf.DragEvent) {
+		if d.Start {
+			st.aim = at(p)
+		}
 		if i := byOffset(p, d.To); d.End && i >= 0 {
 			rest(p, i)
 		}
@@ -201,7 +207,7 @@ templ box(st *State, p Props) {
 		>
 			if host.Feedback(ctx) {
 				<section
-					{ surf.On(ctx, p.ID, surf.Drag(released(p)), surf.Aim(st.aimed(p)))... }
+					{ surf.On(ctx, p.ID, surf.Drag(st.released(p)), surf.Aim(st.aimed(p)))... }
 					data-release={ snap(p) }
 					class="bottomsheet"
 					style={ st.style(p) }

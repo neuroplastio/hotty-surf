@@ -529,6 +529,21 @@ func Value(ctx context.Context, k any) any {
 
 type key struct{}
 
+type feedbackKey struct{}
+
+// WithFeedback is ctx saying whether the host moves what is dragged
+// (Frame.Feedback), for Feedback.
+func WithFeedback(ctx context.Context, on bool) context.Context {
+	return context.WithValue(ctx, feedbackKey{}, on)
+}
+
+// Feedback says the host moves what is dragged, as Value reads it: a
+// compiled instance that asked is rendered again when it changes.
+func Feedback(ctx context.Context) bool {
+	on, _ := Value(ctx, feedbackKey{}).(bool)
+	return on
+}
+
 // With is ctx carrying f.
 func With(ctx context.Context, f *Frame) context.Context {
 	return context.WithValue(ctx, key{}, f)

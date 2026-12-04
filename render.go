@@ -124,7 +124,7 @@ func (s *Surface) paint() (f *rt.Frame, same bool, err error) {
 	s.dropDups()
 	s.c.changed, s.c.stack = s.c.changed[:0], s.c.stack[:0]
 	s.r.buf.Reset()
-	err = s.view.Render(rt.With(context.Background(), f), &s.r.buf)
+	err = s.view.Render(rt.WithFeedback(rt.With(context.Background(), f), f.Feedback), &s.r.buf)
 	// When it ended: templ's dev mode read its strings before then.
 	s.r.at.Store(time.Now().UnixNano())
 	if err != nil {

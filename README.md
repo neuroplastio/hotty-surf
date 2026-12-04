@@ -184,7 +184,7 @@ All public packages use the `surf` prefix:
 | `surfkey` | `neuroplast.io/hotty-surf/surfkey` | Keymap options and platform editing presets for `surf.Bind` (`CUAKeys`, `CocoaKeys`, `ReadlineKeys`, `Action`, `Group`, …) |
 | `surfui` | `neuroplast.io/hotty-surf/surfui` | UI foundation (`Variant`, `Size`, `Registry`, `Mode`, `KeyScope`, `KeyMap`, `SupportsKitty`) |
 | `surfui/util` | `neuroplast.io/hotty-surf/surfui/util` | Component-authoring helpers (`MergeAttrs`, `Popup`, `Group`, `Scope*`, `KittyImageSequence`) |
-| `surfui/<comp>` | `neuroplast.io/hotty-surf/surfui/<comp>` | 43 self-contained UI components (each with `Register`, `Props`, `View`, and `story`) |
+| `surfui/<comp>` | `neuroplast.io/hotty-surf/surfui/<comp>` | 45 self-contained UI components (each with `Register`, `Props`, `View`, and `story`) |
 | `surfapp` | `neuroplast.io/hotty-surf/surfapp` | Standalone terminal / `js/wasm` runner (`surfapp.Run`) |
 | `surftui` | `neuroplast.io/hotty-surf/surftui` | Character-cell fallback renderer (`surftui.New`, `Screen`, `Cell`, `Attr`, `Role`) |
 | `surfdev` | `neuroplast.io/hotty-surf/surfdev` | Live reload: app-side hook (`Keep`, `Placed`, `Serve`) and `surfdev/reloader` |

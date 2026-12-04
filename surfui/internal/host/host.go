@@ -27,7 +27,4 @@ func Register(r *surfui.Registry) { r.CSS("hotty-host", css) }
 
 // Feedback says the render's host moves what is dragged itself: it has
 // the feature feedback and the surface is paced (rt.Frame.Feedback).
-func Feedback(ctx context.Context) bool {
-	f := rt.From(ctx)
-	return f != nil && f.Feedback
-}
+func Feedback(ctx context.Context) bool { return rt.Feedback(ctx) }

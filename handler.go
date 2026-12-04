@@ -639,13 +639,20 @@ type GestureEvent struct {
 	// each call: hotty.PointerTouch for fingers on the screen,
 	// hotty.PointerMouse for a touchpad's pinch.
 	Pointer string
-	// Gesture is where the fingers' centre is, its cell (Col, Row) and its
-	// step in the element (X, Y, each with whether the host said it: HasX,
-	// HasY; for an element with data-steps), with the
-	// transform since the start: Scale and Rotation, 1 and 0 at the Start.
-	// Each call carries the whole transform, never a change, so a view
-	// applies it to the view it had at the Start.
-	hotty.Gesture
+	// Col and Row are the surface's cell under the fingers' centre, and X
+	// and Y its step in the element, for an element with data-steps; HasX
+	// and HasY say whether the host gave them.
+	Col, Row   int
+	X, Y       int
+	HasX, HasY bool
+	// Scale is the fingers' spread over their spread at the Start, and
+	// Rotation how far they have turned since, in degrees, clockwise: 1
+	// and 0 at the Start. Each call carries the whole transform, never a
+	// change, so a view applies it to the view it had at the Start.
+	Scale, Rotation float64
+	// Fingers is how many fingers are down; the End counts the one that
+	// lifted. A touchpad's pinch has 2.
+	Fingers int
 	// Translation is, at the End, how far the fingers' centre moved since
 	// the Start, and Origin where it was then, in CSS pixels from the
 	// element's border box's top left as the document lays it out; nil

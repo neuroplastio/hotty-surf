@@ -60,7 +60,7 @@ func TestFeedbackMarkup(t *testing.T) {
 			t.Errorf("the tool's %s %q, want %q", k, got, want)
 		}
 	}
-	if html := b.h.Surface("t").HTML(); !strings.Contains(html, `class="canvas-world" style="--canvas-x:0;--canvas-y:0;--canvas-s:1;"`) {
+	if html := b.h.Surface("t").HTML(); !strings.Contains(html, `class="canvas-world" style="--canvas-x:0;--canvas-y:0;"`) {
 		t.Fatalf("no world at the camera: %s", html)
 	}
 }
@@ -88,7 +88,7 @@ func TestFeedbackPan(t *testing.T) {
 	b.camera(40+1/-math.Log(0.998), 20, 1)
 	b.event(hotty.Event{Kind: hotty.EventCoastCancel, Target: "pad", Translation: vec(200, 0)})
 	b.camera(230, 20, 1)
-	if html := b.h.Surface("t").HTML(); !strings.Contains(html, `--canvas-x:230;--canvas-y:20;--canvas-s:1`) {
+	if html := b.h.Surface("t").HTML(); !strings.Contains(html, `--canvas-x:230;--canvas-y:20;`) {
 		t.Fatalf("the world is not at the camera: %s", html)
 	}
 }
@@ -127,6 +127,8 @@ func TestFeedbackWheel(t *testing.T) {
 	b.camera(-10, -5, 1)
 	b.event(hotty.Event{Kind: hotty.EventWheel, Target: "pad", Mods: hotty.ModCtrl, Wheel: &hotty.Wheel{DY: -500 * math.Ln2}, Offset: vec(90, 95)})
 	b.camera(90+2*(-10-90), 95+2*(-5-95), 2)
+	b.event(hotty.Event{Kind: hotty.EventWheelEnd, Target: "pad", Translation: vec(0, 0), To: "4"})
+	b.camera(90+4*(-10-90), 95+4*(-5-95), 4)
 }
 
 // A pinch's second finger cuts the tool's stroke short on its layer, and
