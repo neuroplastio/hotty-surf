@@ -1,0 +1,13 @@
+.board{position:relative;width:100%;height:100%;overflow:hidden;background-image:linear-gradient(var(--color-border,#1a2656) 1px,transparent 1px),linear-gradient(90deg,var(--color-border,#1a2656) 1px,transparent 1px);background-size:calc(var(--board-grid) * 1px) calc(var(--board-grid) * 1px)}
+/* A shape is at --board-x/-y, plus a move the program follows
+   (--board-dx/-dy) or the host's translation, which grid() keeps in whole
+   steps. */
+.board-shape{box-sizing:border-box;position:absolute;left:0;top:0;display:grid;place-items:center;border:2px solid var(--color-foreground,#e9ecf8);border-radius:10px;background:var(--color-card,#1a2759);color:var(--color-card-foreground,inherit);font-weight:600;touch-action:none;cursor:grab;translate:calc((var(--board-x) + var(--board-dx,0) + var(--hotty-translate-x,0)) * 1px) calc((var(--board-y) + var(--board-dy,0) + var(--hotty-translate-y,0)) * 1px);transition:translate .14s}
+.board-shape[data-locked]{border-color:var(--color-muted-foreground,#9aa3c7);color:var(--color-muted-foreground,#9aa3c7);cursor:not-allowed;background:repeating-linear-gradient(45deg,var(--color-muted,#15204b) 0 8px,var(--color-card,#1b2858) 8px 16px)}
+.board-shape:is(.dragging,[data-hotty-moving]){transition:none;z-index:1}
+.board-shape[aria-busy=true]{outline:2px dashed var(--color-ring,#4fc1c6);outline-offset:2px}
+/* Where the program follows a move, each shape's grip is the board, so a
+   drag's steps are the board's pixels wherever the shape has gone. */
+.board-grip{position:absolute;inset:0;pointer-events:none}
+.board-grip>.board-shape{pointer-events:auto}
+.board-grip.dragging>.board-shape{transition:none;z-index:1}

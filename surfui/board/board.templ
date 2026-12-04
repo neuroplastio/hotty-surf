@@ -1,0 +1,150 @@
+// Package board is hotty-surf's self-contained Board component: shapes
+// moved on a grid, where the app says whether each may go.
+package board
+
+import (
+	_ "embed"
+	"math"
+	"strconv"
+
+	"neuroplast.io/hotty-surf"
+	"neuroplast.io/hotty-surf/surfui"
+	"neuroplast.io/hotty-surf/surfui/internal/host"
+	"neuroplast.io/hotty-surf/surfui/util"
+)
+
+//go:embed board.css
+var css string
+
+// Register registers board's CSS with r, and makes the properties a host
+// writes on what it moves (--hotty-translate-x and the rest) not inherit
+// in the document.
+func Register(r *surfui.Registry) {
+	host.Register(r)
+	r.CSS("board", css)
+}
+
+// Shape is a box on the board, in CSS pixels from its top left.
+type Shape struct {
+	// ID is the shape's element id, unique on the page; it is required.
+	ID         string
+	Label      string
+	X, Y, W, H float64
+	// Locked shapes don't move.
+	Locked bool
+}
+
+// Props configures a Board.
+type Props struct {
+	ID     string
+	Class  string
+	Shapes []Shape
+	// Grid is the step a move goes by, in CSS pixels; 0 is 20.
+	Grid float64
+	// Width and Height are the board's, in CSS pixels: where the host
+	// doesn't move a drag, the program measures it in them.
+	Width, Height float64
+	// OnPlace hears a shape put down at x, y: where it was moved by whole
+	// steps of the grid. The app moves it there in Shapes, or leaves it
+	// where it was: it goes back.
+	OnPlace func(id string, x, y float64)
+}
+
+// State is a Board's own: a move the program follows, where the host
+// doesn't move it.
+type State struct {
+	id     string
+	x, y   int
+	dx, dy float64
+}
+
+// View renders the board. Under a host that moves what is dragged (SPEC
+// §9.11) the host drags a shape by the grid's steps (data-release's
+// grid); otherwise each move is the program's.
+func View(st *State, p Props) templ.Component {
+	if p.Grid <= 0 {
+		p.Grid = 20
+	}
+	return board(st, p)
+}
+
+// snap is v in whole steps of n: a move's translation, as the host rounds
+// it under grid(n).
+func snap(v, n float64) float64 { return math.Round(v/n) * n }
+
+func num(v float64) string { return strconv.FormatFloat(math.Round(v*100)/100, 'f', -1, 64) }
+
+func (st *State) drag(p Props, s Shape) func(surf.DragEvent) {
+	return func(d surf.DragEvent) {
+		if d.Start {
+			st.id, st.x, st.y, st.dx, st.dy = s.ID, d.X, d.Y, 0, 0
+			return
+		}
+		st.dx, st.dy = float64(d.X-st.x), float64(d.Y-st.y)
+		if !d.End {
+			return
+		}
+		st.id = ""
+		if !d.Cut {
+			place(p, s, st.dx, st.dy)
+		}
+	}
+}
+
+func released(p Props, s Shape) func(surf.DragEvent) {
+	return func(d surf.DragEvent) {
+		if d.End && !d.Cut && d.Translation != nil {
+			place(p, s, d.Translation.X, d.Translation.Y)
+		}
+	}
+}
+
+func place(p Props, s Shape, dx, dy float64) {
+	dx, dy = snap(dx, p.Grid), snap(dy, p.Grid)
+	if (dx != 0 || dy != 0) && p.OnPlace != nil {
+		p.OnPlace(s.ID, s.X+dx, s.Y+dy)
+	}
+}
+
+func (st *State) style(s Shape) templ.SafeCSS {
+	css := "width:" + num(s.W) + "px;height:" + num(s.H) + "px;--board-x:" + num(s.X) + ";--board-y:" + num(s.Y)
+	if st.id == s.ID {
+		css += ";--board-dx:" + num(st.dx) + ";--board-dy:" + num(st.dy)
+	}
+	return templ.SafeCSS(css)
+}
+
+func steps(p Props) string {
+	return strconv.Itoa(int(math.Round(p.Width))) + " " + strconv.Itoa(int(math.Round(p.Height)))
+}
+
+templ board(st *State, p Props) {
+	<div
+		if p.ID != "" {
+			id={ p.ID }
+		}
+		class={ util.JoinClass("board", p.Class) }
+		style={ templ.SafeCSS("--board-grid:" + num(p.Grid)) }
+	>
+		for _, s := range p.Shapes {
+			if s.Locked {
+				<div id={ s.ID } class="board-shape" data-locked style={ st.style(s) }>{ s.Label }</div>
+			} else if host.Feedback(ctx) {
+				<div
+					{ surf.On(ctx, s.ID, surf.Drag(released(p, s)))... }
+					data-release={ "grid(" + num(p.Grid) + ")" }
+					class="board-shape"
+					style={ st.style(s) }
+				>{ s.Label }</div>
+			} else {
+				<div
+					{ surf.On(ctx, s.ID+"-grip", surf.Drag(st.drag(p, s)))... }
+					class="board-grip"
+					data-steps={ steps(p) }
+				>
+					<div id={ s.ID } class="board-shape" style={ st.style(s) }>{ s.Label }</div>
+				</div>
+			}
+		}
+	</div>
+}
