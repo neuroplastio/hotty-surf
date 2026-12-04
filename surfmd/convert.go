@@ -172,7 +172,7 @@ func (c *converter) code(w util.BufWriter, n ast.Node, lang string) error {
 // as large as the text: the title and a section in the accent, a
 // subsection in a colour of its own, the levels below in the text's and
 // then muted.
-var headingClass = [7]string{1: "text-primary", 2: "text-primary", 3: "text-chart-4", 4: "text-foreground", 5: "text-muted-foreground", 6: "text-muted-foreground"}
+var headingClass = [7]string{1: "text-primary", 2: "text-primary", 3: "text-chart-5", 4: "text-foreground", 5: "text-muted-foreground", 6: "text-muted-foreground"}
 
 // codeClass is an inline code span's look in the cells, where its face
 // is the text's: a colour of its own on the muted ground, which shows
