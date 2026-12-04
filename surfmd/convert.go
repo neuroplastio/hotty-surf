@@ -226,11 +226,15 @@ func (c *converter) html(w util.BufWriter, n *ast.HTMLBlock) {
 }
 
 // table is a GFM table in surfui/table's markup: its head row, then its
-// body's rows.
+// body's rows. In the cells, where a row has no rule under it and a
+// wrapped cell runs into the next row, every second body row is on a
+// faint ground, and a body row's first cell, what the row is about, is
+// bold.
 func (c *converter) table(w util.BufWriter, n *east.Table) error {
 	rows := templ.ComponentFunc(func(_ context.Context, out io.Writer) error {
 		bw := bufio.NewWriter(out)
 		body := false
+		nbody := 0
 		for r := n.FirstChild(); r != nil; r = r.NextSibling() {
 			head := false
 			switch r.(type) {
@@ -245,7 +249,15 @@ func (c *converter) table(w util.BufWriter, n *east.Table) error {
 			default:
 				continue
 			}
-			bw.WriteString("<tr>")
+			if c.cells && !head {
+				nbody++
+			}
+			if c.cells && !head && nbody%2 == 0 {
+				bw.WriteString(`<tr class="bg-muted/40">`)
+			} else {
+				bw.WriteString("<tr>")
+			}
+			first := true
 			for cell := r.FirstChild(); cell != nil; cell = cell.NextSibling() {
 				tc, ok := cell.(*east.TableCell)
 				if !ok {
@@ -256,6 +268,10 @@ func (c *converter) table(w util.BufWriter, n *east.Table) error {
 					tag = "th"
 				}
 				bw.WriteString("<" + tag)
+				if c.cells && !head && first {
+					bw.WriteString(` class="font-bold"`)
+				}
+				first = false
 				switch tc.Alignment {
 				case east.AlignCenter:
 					bw.WriteString(` style="text-align: center"`)

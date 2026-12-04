@@ -81,7 +81,7 @@ func TestElements(t *testing.T) {
 // cellsClasses are the classes the cells' markup adds, which surftui reads
 // by name and no stylesheet need define.
 var cellsClasses = map[string]bool{
-	"pl-4": true, "list-disc": true, "list-decimal": true, "px-2": true, "overflow-x-auto": true, "bg-muted": true,
+	"pl-4": true, "list-disc": true, "list-decimal": true, "px-2": true, "overflow-x-auto": true, "bg-muted": true, "bg-muted/40": true, "font-bold": true,
 	"text-primary": true, "text-foreground": true, "text-muted-foreground": true, "text-chart-2": true, "text-chart-3": true, "text-chart-4": true, "text-chart-5": true,
 }
 
@@ -274,6 +274,53 @@ func TestCellsQuoteImageTable(t *testing.T) {
 		for _, cell := range row {
 			if cell.Text == "a" && cell.Bg != "" {
 				t.Errorf("code in a cell on a ground: %+v", cell)
+			}
+		}
+	}
+}
+
+func TestCellsTableRows(t *testing.T) {
+	src := "| k | v |\n|---|---|\n| one | a |\n| two | b |\n| three | c |\n"
+	s := surf.New("md", surfmd.View(src, surfmd.Props{}), surfui.Stylesheet())
+	c := surftui.New(40, 10, func(e hotty.Event) { s.Event(e) })
+	s.Attach(c, hotty.Caps{})
+	doc, err := s.Document()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Write([]byte(hotty.Doc(s.Name(), doc)))
+	look := map[string]surftui.Cell{}
+	for _, row := range c.Cells() {
+		for _, cell := range row {
+			switch cell.Text {
+			case "k", "o", "w", "h", "a", "b", "c":
+				if _, ok := look[cell.Text]; !ok {
+					look[cell.Text] = cell
+				}
+			}
+		}
+	}
+	for _, tc := range []struct {
+		text   string
+		ground bool
+		bold   bool
+	}{
+		{"o", false, true}, {"a", false, false},
+		{"w", true, true}, {"b", true, false},
+		{"h", false, true}, {"c", false, false},
+	} {
+		got := look[tc.text]
+		if (got.Bg != "") != tc.ground || (got.Attr&surftui.Bold != 0) != tc.bold {
+			t.Errorf("%q: %+v, want ground %v, bold %v", tc.text, got, tc.ground, tc.bold)
+		}
+	}
+	// The gap between the columns is on the row's ground too.
+	for _, row := range c.Cells() {
+		if len(row) > 1 && row[0].Text+row[1].Text == "tw" {
+			for x := 0; x < 7; x++ {
+				if row[x].Bg == "" {
+					t.Errorf("x%d of the second row has no ground: %+v", x, row[x])
+				}
 			}
 		}
 	}
