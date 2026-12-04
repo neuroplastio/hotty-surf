@@ -4,7 +4,6 @@ import (
 	"image/color"
 	"strings"
 	"testing"
-
 )
 
 // Muted text is lifted on a raised ground, and only there.
