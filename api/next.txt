@@ -430,6 +430,7 @@ pkg neuroplast.io/hotty-surf/surfui/board, type Shape struct, W float64
 pkg neuroplast.io/hotty-surf/surfui/board, type Shape struct, X float64
 pkg neuroplast.io/hotty-surf/surfui/board, type Shape struct, Y float64
 pkg neuroplast.io/hotty-surf/surfui/board, type State struct
+pkg neuroplast.io/hotty-surf/surfui/board/story, func Register(*story.Registry)
 pkg neuroplast.io/hotty-surf/surfui/bottomsheet, func Register(*surfui.Registry)
 pkg neuroplast.io/hotty-surf/surfui/bottomsheet, func View(*State, Props) templ.Component
 pkg neuroplast.io/hotty-surf/surfui/bottomsheet, type Detent struct
@@ -443,6 +444,7 @@ pkg neuroplast.io/hotty-surf/surfui/bottomsheet, type Props struct, OnAim func(s
 pkg neuroplast.io/hotty-surf/surfui/bottomsheet, type Props struct, OnChange func(string)
 pkg neuroplast.io/hotty-surf/surfui/bottomsheet, type Props struct, Value string
 pkg neuroplast.io/hotty-surf/surfui/bottomsheet, type State struct
+pkg neuroplast.io/hotty-surf/surfui/bottomsheet/story, func Register(*story.Registry)
 pkg neuroplast.io/hotty-surf/surfui/breadcrumb, func Hotty(Props) templ.Component
 pkg neuroplast.io/hotty-surf/surfui/breadcrumb, func Register(*surfui.Registry)
 pkg neuroplast.io/hotty-surf/surfui/breadcrumb, func TUI(Props) templ.Component

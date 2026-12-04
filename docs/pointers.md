@@ -4,7 +4,7 @@ parent: hotty-surf
 order: 63
 nav: Fingers, gestures and the wheel
 path: hotty-surf/pointers
-description: a drag per finger, two fingers' gestures, the wheel in pixels, and the canvas that pans and zooms with them
+description: a drag per finger, two fingers' gestures, the wheel in pixels, the canvas that pans and zooms with them, and the host's local feedback
 ---
 
 # Fingers, gestures and the wheel
@@ -49,17 +49,20 @@ fingers and the wheel are the host's.
 
 ## The canvas
 
-`canvas.View` is a view over the app's own drawing, an SVG the app writes as
-its children, in the drawing's units. The canvas owns the camera: it pans
-and zooms the drawing with one SVG transform, and the app's tool hears its
-drags where they are in the drawing.
+`canvas.View` is a view over the app's own world, the elements the app
+writes as its children, placed in the world's units. The canvas owns the
+camera: it pans and zooms the world with one CSS transform, and the app's
+tool hears its drags where they are in the world. An app that draws SVG
+puts its own `<svg>` in the world.
 
 ```templ
 <div class="h-64">
 	@canvas.View(&a.view, canvas.Props{ID: "pad", OnDrag: a.draw}) {
-		for _, s := range a.strokes {
-			<path d={ s.D } fill="none" stroke="currentColor" stroke-width="2"></path>
-		}
+		<svg class="absolute overflow-visible" width="1" height="1">
+			for _, s := range a.strokes {
+				<path d={ s.D } fill="none" stroke="currentColor" stroke-width="2"></path>
+			}
+		</svg>
 	}
 </div>
 ```
@@ -117,6 +120,47 @@ What it does by default:
   such as one that fills its surface, is exact to the pixel.
 - **A 0.9 host** sends no wheel and no gesture: the canvas draws and pans
   with drags (the middle button, or the hand), and zooms with its keys.
-- **Every move renders the view.** A drawing of many strokes is a compiled
-  component (`surf.Compile`, [compiled components](compiled.md)), so a
-  pan sends only the transform.
+- **Every move renders the view** where the program moves it. A drawing
+  of many strokes is a compiled component (`surf.Compile`, [compiled
+  components](compiled.md)), so a pan sends only the transform. On a host
+  that moves it (below), a pan or a pinch renders it once, at the release.
+- **The camera's changes** come to `Props.OnCamera`, once per event that
+  moved it, for a zoom label.
+- **Tiles:** `Props.Draw` draws the world in tiles (`canvas.Tile`, a level
+  and its place), coarser as the view zooms out: a map, a grid's
+  background. The canvas sends tiles past the view by `Overscan` and
+  sentinels at their edge, so that a host that moves the view shows what
+  is past it before the program answers. `State.Region` is the world sent
+  and its level, for an app that culls its own children by it.
+
+# Local feedback
+
+hotty 0.12's host with the feature `feedback` (SPEC §9.11) moves what is
+dragged itself, at once, and holds it until the program answers: no round
+trip under a finger. It settles a release by the element's
+`data-release`, and tells the program where the element went
+(`DragEvent.Translation`, `Velocity`, `To`; `GestureEvent.Translation`,
+`Origin`, `To`; a `WheelEvent` with `End`).
+
+The kit's components choose by themselves: a component moves on the host
+where the host has the feature and the surface is paced, and is the
+program's otherwise, as on 0.11. An app writes nothing for it.
+
+| Component | On the host |
+| --- | --- |
+| `toast` | a toast swiped sideways, or scrolled across, past 40% of its width is dismissed (`dismiss(x 40%)`) |
+| `bottomsheet` | the sheet follows the pull and settles on a detent (`snap(y …)`); `OnAim` hears the detent while it is pulled |
+| `board` | a shape follows the drag by whole steps of the grid (`grid(n)`) |
+| `canvas` | a drag pans and coasts (`coast`), a pinch and Ctrl with the wheel zoom within `MinZoom` and `MaxZoom` (with `Bounce`) and settle on `Snaps`, the wheel pans (`data-wheel="move"`); the tool draws on a layer of its own, with the host's `Ink` under it |
+
+- **The app's own children of a canvas** that take their own drag ask
+  `State.OnHost()`: where it is true, they have `data-release` (`stay`,
+  `grid(n)`) and commit at the drag's End, dividing the host's
+  translation by the zoom, and pull `--hotty-translate-x` and `-y`
+  divided by `--canvas-s` into their `translate`. The middle button, the
+  context menu and the wheel over them are still the canvas's.
+- **Tests:** `surftest.Feedback()` starts a rig on such a host, and
+  `Rig.Release`, `PinchRelease`, `WheelMove`, `WheelEnd`, `CoastCancel`
+  and `Aim` play its events.
+- **An unpaced surface** (`SURF_PACE=0`) has the program follow every
+  move, the host's feature or not.

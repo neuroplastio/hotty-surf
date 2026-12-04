@@ -20,6 +20,10 @@ import (
 	avatarstory "neuroplast.io/hotty-surf/surfui/avatar/story"
 	"neuroplast.io/hotty-surf/surfui/badge"
 	badgestory "neuroplast.io/hotty-surf/surfui/badge/story"
+	"neuroplast.io/hotty-surf/surfui/board"
+	boardstory "neuroplast.io/hotty-surf/surfui/board/story"
+	"neuroplast.io/hotty-surf/surfui/bottomsheet"
+	bottomsheetstory "neuroplast.io/hotty-surf/surfui/bottomsheet/story"
 	"neuroplast.io/hotty-surf/surfui/breadcrumb"
 	breadcrumbstory "neuroplast.io/hotty-surf/surfui/breadcrumb/story"
 	"neuroplast.io/hotty-surf/surfui/button"
@@ -107,6 +111,8 @@ func Registry() *surfui.Registry {
 		avatar.Register,
 		badge.Register,
 		breadcrumb.Register,
+		board.Register,
+		bottomsheet.Register,
 		button.Register,
 		buttongroup.Register,
 		canvas.Register,
@@ -161,6 +167,8 @@ var reg = story.NewRegistry().Register(
 	avatarstory.Register,
 	badgestory.Register,
 	breadcrumbstory.Register,
+	boardstory.Register,
+	bottomsheetstory.Register,
 	buttonstory.Register,
 	buttongroupstory.Register,
 	canvasstory.Register,

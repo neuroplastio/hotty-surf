@@ -906,3 +906,4 @@ On a host with the feature `feedback` (SPEC §9.11) the host moves what is dragg
 - `canvas.Props.Ink`: the stroke the host draws under the tool before the app's answer (data-ink, --hotty-ink).
 - `canvas.State.Size`: the box the canvas measured, in CSS pixels, for an app that fits its drawing to it.
 - `canvas.State.OnHost`: whether the host moves what is dragged, for the app's own children of the world, which choose their data-release by it.
+- `bottomsheet/story.Register`, `board/story.Register`: their stories, each component's as canvas/story's is; the canvas's gains canvas/map, tiles and a pin dragged on the host.

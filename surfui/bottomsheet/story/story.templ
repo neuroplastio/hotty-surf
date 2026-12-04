@@ -1,0 +1,42 @@
+// Package story provides the storybook showcase for ui/bottomsheet.
+package story
+
+import (
+	"neuroplast.io/hotty-surf/internal/book/story"
+	"neuroplast.io/hotty-surf/surfui/bottomsheet"
+)
+
+type state struct {
+	sheet bottomsheet.State
+	value string
+	aim   string
+}
+
+// Register adds bottomsheet's stories to r.
+func Register(r *story.Registry) {
+	r.Add(story.Story{
+		ID:   "bottomsheet/default",
+		Doc:  "A sheet pulled up by its handle to a peek, half and full, which says the detent a pull would rest at while it is pulled",
+		View: func() templ.Component { return showcase(&state{value: "peek"}) },
+	})
+}
+
+var detents = []bottomsheet.Detent{{Name: "peek", Height: 48}, {Name: "half", Height: 128}, {Name: "full", Height: 224}}
+
+templ showcase(s *state) {
+	<div class="flex flex-col gap-2 p-4">
+		<p class="text-sm text-muted-foreground">at { s.value }, aiming at { s.aim }</p>
+		<div class="relative h-64 overflow-hidden" style="border:1px solid var(--border);border-radius:8px">
+			@bottomsheet.View(&s.sheet, bottomsheet.Props{
+				ID: "sheet", Detents: detents, Value: s.value,
+				OnChange: func(n string) { s.value = n },
+				OnAim:    func(n string) { s.aim = n },
+			}) {
+				<div class="p-4">
+					<h3 class="font-medium">Agents</h3>
+					<p class="text-sm text-muted-foreground">Pull up to list them</p>
+				</div>
+			}
+		</div>
+	</div>
+}

@@ -19,7 +19,7 @@ type state struct {
 func Register(r *story.Registry) {
 	r.Add(story.Story{
 		ID:           "toast/default",
-		Doc:          "Toasts by category, with actions, and countdown bar",
+		Doc:          "Toasts by category, with actions, and countdown bar; a toast swiped sideways is dismissed",
 		Consolidated: true,
 		View:         func() templ.Component { return showcase(&state{}) },
 		Keys:         []string{"tab", "enter"},
