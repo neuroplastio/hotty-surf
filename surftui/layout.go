@@ -1,12 +1,14 @@
 package surftui
 
 import (
-	"github.com/clipperhouse/displaywidth"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/clipperhouse/displaywidth"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 )
@@ -42,6 +44,7 @@ type layout struct {
 	fields    map[*html.Node]rect // each field's cells, its value's place
 	tracks    map[*html.Node]rect // each slider's track: where a drag on it is measured
 	scrolls   map[*html.Node]scrollBox
+	scrollsX  map[*html.Node]scrollBox // overflow-x boxes: content is a width
 	adjusted  bool
 	height    int
 	caret     [2]int
@@ -82,6 +85,10 @@ type scrollBox struct {
 	content int
 }
 
+// tall is half an overflow-x box's clip's height, above and below its
+// top: it clips across, and the boxes round it clip down.
+const tall = 1 << 20
+
 // scrollLimit reads the bounded overflow heights cells supports.
 func scrollLimit(value string, screenRows int) (int, bool) {
 	if strings.HasSuffix(value, "vh") {
@@ -118,6 +125,10 @@ type inh struct {
 	// nowrap is a truncate's content: one line, cut with … where it
 	// runs out of room.
 	nowrap bool
+	// spill is an overflow-x box's content, which runs on past its right
+	// edge where it doesn't fit: kept white space doesn't wrap, and a
+	// word doesn't break.
+	spill bool
 }
 
 // layout is the document laid out at the Screen's width, made again after
@@ -154,7 +165,7 @@ func (c *Screen) layOut() *layout {
 		boxes = c.kept.boxes
 	}
 	l.boxes = make(map[*html.Node]rect, boxes)
-	l.fields, l.scrolls = map[*html.Node]rect{}, map[*html.Node]scrollBox{}
+	l.fields, l.scrolls, l.scrollsX = map[*html.Node]rect{}, map[*html.Node]scrollBox{}, map[*html.Node]scrollBox{}
 	l.tracks = map[*html.Node]rect{}
 	if c.kept == nil {
 		c.kept = &kept{nodes: map[*html.Node]*nodeMemo{}}
@@ -379,6 +390,7 @@ func (l *layout) box(n *html.Node, st box, x, y, w int, in inh) (h, used int) {
 	in.look = l.lookOf(n, in.look, st)
 	in.pre = in.pre || st.pre
 	in.nowrap = in.nowrap || st.truncate
+	in.spill = in.spill || st.scrollX
 	sep := st.fx.sep
 	if sep != "" && textOf(n) != "" {
 		sep = ""
@@ -453,13 +465,30 @@ func (l *layout) box(n *html.Node, st box, x, y, w int, in inh) (h, used int) {
 	if bounded {
 		offset = l.c.boxScroll[n]
 		if f := l.top(); f != nil {
-			f.scrolls = append(f.scrolls, scrollAt{n, offset})
+			f.scrolls = append(f.scrolls, scrollAt{n: n, off: offset})
 		}
 		cy -= offset
 		if l.cv != nil {
 			l.rec(oClip, nil, cx, originalY, cw, limit, 0)
 			l.cv.clips = append(l.cv.clips, rect{cx, originalY, cw, limit})
 		}
+	}
+	// An overflow-x box draws its content from its offset to the left,
+	// and only what is inside it (sideways).
+	sideways := st.scrollX && l.cv != nil && !l.measuring
+	var spill *overflow
+	offX, boxX := 0, cx
+	if sideways {
+		offX = l.c.boxScrollX[n]
+		if f := l.top(); f != nil {
+			f.scrolls = append(f.scrolls, scrollAt{n: n, off: offX, x: true})
+		}
+		clipR := rect{cx, cy - tall, cw, 2 * tall}
+		l.rec(oClip, nil, clipR.x, clipR.y, clipR.w, clipR.h, 0)
+		l.cv.clips = append(l.cv.clips, clipR)
+		spill = &overflow{box: clipR}
+		l.cv.over = append(l.cv.over, spill)
+		cx -= offX
 	}
 	switch st.display {
 	case dFlex:
@@ -491,6 +520,31 @@ func (l *layout) box(n *html.Node, st box, x, y, w int, in inh) (h, used int) {
 		} else {
 			ch, cu = l.children(n, cx, cy, cw, in, false, 0)
 		}
+	}
+	if sideways {
+		cx = boxX
+		l.cv.over = l.cv.over[:len(l.cv.over)-1]
+		l.rec(oUnclip, nil, 0, 0, 0, 0, 0)
+		l.cv.clips = l.cv.clips[:len(l.cv.clips)-1]
+		// A row that runs on past an edge says so in the edge's cell.
+		for _, row := range slices.Sorted(maps.Keys(spill.rows)) {
+			ends := spill.rows[row]
+			if ends&spillLeft != 0 {
+				l.draw(cx, row, "‹", 1, in.look|lDim, n)
+			}
+			if ends&spillRight != 0 && cw > 1 {
+				l.draw(cx+cw-1, row, "›", 1, in.look|lDim, n)
+			}
+		}
+		view := rect{cx, cy, cw, ch}
+		l.rec(oScrollX, n, view.x, view.y, view.w, view.h, cu)
+		l.scrollsX[n] = scrollBox{view: view, content: cu}
+		if maxOffset := max(cu-cw, 0); offX > maxOffset {
+			l.rec(oAdjustX, n, 0, 0, 0, 0, maxOffset)
+			l.c.setScrollX(n, maxOffset)
+			l.adjusted = true
+		}
+		cu = min(cu, cw)
 	}
 	if bounded {
 		if l.cv != nil {
@@ -1581,7 +1635,7 @@ func (l *layout) inline(nodes []*html.Node, stop *html.Node, x, y, w int, in inh
 			if cx == 0 && !p.hard {
 				continue
 			}
-			if cx+1 > w {
+			if cx+1 > w && !(in.spill && p.hard) {
 				if !p.hard {
 					newline()
 					continue
@@ -1616,15 +1670,15 @@ func (l *layout) inline(nodes []*html.Node, stop *html.Node, x, y, w int, in inh
 			// where the line ends, as overflow-wrap: anywhere breaks.
 			// In kept white space, words too wide for a line of their own
 			// fill the line they start in, as code reads best.
-			if gw := glued(i); !after && cx > lead(in.pre, w) && (cx+p.w > w && !(in.pre && gw > room) || cx+gw > w && gw <= room) {
+			if gw := glued(i); !(in.spill && in.pre) && !after && cx > lead(in.pre, w) && (cx+p.w > w && !(in.pre && gw > room) || cx+gw > w && gw <= room) {
 				wrap(p)
 			}
 			flush()
 			for _, ch := range p.chars {
-				if cx > lead(in.pre, w) && cx+ch.w > w {
+				if !in.spill && cx > lead(in.pre, w) && cx+ch.w > w {
 					wrap(p)
 				}
-				if ch.w > w {
+				if ch.w > w && !in.spill {
 					// A wide character in a box one cell wide: it would
 					// run into the next box.
 					ch = char{"…", 1}

@@ -57,6 +57,13 @@ selections continue to use the focused field's keymap.
   with a bounded `max-height` or `height` in px, rem or viewport-height
   units. `max-h-[40vh]` is read as well. The box clips and scrolls its
   content independently; wheel and reveal walk out through its ancestors.
+- **Horizontal overflow**: `overflow-x-auto` / `overflow-x-scroll` or the
+  inline `overflow-x`. What doesn't fit runs on past the box's right
+  edge: kept white space doesn't wrap and a word doesn't break, as in a
+  browser; prose still wraps at its spaces. The box clips at its edges
+  and scrolls across (`WheelX`), and a row that goes on past an edge
+  shows a dim `›` (right) or `‹` (left) in that edge's cell. `overflow`
+  and `overflow-auto` are read as down only.
 - **Widths**: `w-*` (Tailwind's steps), `w-[…]` and the inline `width`
   in px, rem, em or ch make an element that wide, as far as its
   container has room; `max-w-*` (the steps, `xs`…`7xl`, `[…]`) and the
@@ -75,8 +82,7 @@ selections continue to use the focused field's keymap.
   `margin-bottom`, in rows as padding is. Margins don't collapse.
 - **Rules**: `hr` and an empty `role=separator` are a row of `─`; a
   vertical one (`aria-orientation` or `data-orientation`) a `│`.
-- Not done: other margins, alignment of text, `position`, horizontal
-  overflow.
+- Not done: other margins, alignment of text, `position`.
 
 ## Looks (SGR)
 

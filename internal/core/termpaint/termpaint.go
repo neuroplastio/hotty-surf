@@ -200,6 +200,10 @@ func (p Palette) colour(r surftui.Role, bg bool) paint {
 	return tone(mix(from, p.Bg, float64(n)/100))
 }
 
+// raised are the grounds a tone lifts off the background, on which muted
+// text needs more of the text's colour.
+var raised = map[string]bool{"muted": true, "secondary": true, "accent": true, "sidebar-accent": true}
+
 // Frame is the screen's cells as one write: each row from its first
 // column, its runs in their SGR.
 func (p Palette) Frame(rows [][]surftui.Cell) string {
@@ -254,6 +258,11 @@ func (p Palette) style(c surftui.Cell) string {
 		return strings.Join(parts, ";")
 	}
 	fg, bg := p.colour(c.Fg, false), p.colour(c.Bg, true)
+	if c.Fg == "muted-foreground" && p.Known() && raised[string(c.Bg)] {
+		// Muted text on a raised ground (a code block's comment) is
+		// lifted, to keep 4.5:1 there as it has on the page.
+		fg = tone(mix(p.Fg, p.Bg, 0.72))
+	}
 	if a&surftui.Reverse != 0 {
 		// The keyboard's element: the accent behind its text, as a hotty
 		// host's focus ring stands out, rather than a bare inversion.

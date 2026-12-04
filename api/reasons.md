@@ -871,3 +871,9 @@ The maintainer settled hotty 0.11 as V11-01's paced events plus the pointer's po
 - `surftest.Rig.Move`, `Rig.MoveOut`, `Rig.ClickAt`, `Rig.Tap`, `Rig.ContextMenuAt`: each handler kind has a Rig method, so an app's tests needn't drop to hottytest: the pointer over an element and off it (Move's), a mouse's click and a finger's tap at a step (ClickAt's, a canvas's Taps), and a right click at a step (ContextMenu's). Rig.Click and Rig.ContextMenu already reach ClickAt and ContextMenu, with no step. Move and MoveOut send the host's event at the step the test gives: the test host moves a pointer with no button held onto a cell only.
 
 Follow-ups after the release (hotty-touch, 2026-12-02): pacing under `hotty-surf run` (run.go placing with pace=1 and relaying the acks over its wire) and in the wasm driver, which place unpaced; and the 0.8 and 0.9 paths, which hotty-go 0.11 no longer reaches, are the maintainer's to clean up.
+
+## Code across, in the cells (the maintainer, 2026-12-04)
+
+The maintainer asked for horizontal scrolling in surftui, so that a code block's lines stay whole in the cells (surfmd puts `overflow-x-auto` on them there) rather than wrapping into what reads as the next line.
+
+- `surftui.Screen.WheelX`: a wheel across over an `overflow-x` box scrolls it, as `Wheel` does down; its own method, since `Wheel(col, row, lines)` has no axis to grow and a terminal reports a horizontal wheel (or Shift with the wheel) as buttons of their own. surfapp, surftea and `hotty-surf run` call it for both, and a program that hosts a Screen itself (a docs viewer that scrolls a page's Screen on its own) calls it the same way.

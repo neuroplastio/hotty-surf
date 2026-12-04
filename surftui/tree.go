@@ -84,7 +84,7 @@ func (c *Screen) loadBody(name string, body *html.Node) error {
 		c.fields = map[*html.Node]*field{}
 		c.focused, c.remembered = nil, nil
 		c.scroll = 0
-		c.boxScroll = nil
+		c.boxScroll, c.boxScrollX = nil, nil
 		if c.down != nil {
 			// Still a button down, as Move sees it, but on nothing a
 			// release clicks.
@@ -103,7 +103,7 @@ func (c *Screen) loadBody(name string, body *html.Node) error {
 	c.focused, c.remembered = nil, nil
 	c.hovered, c.tip = nil, nil // until the next pass hits the pointer on the new tree
 	c.scroll = 0
-	c.boxScroll = nil
+	c.boxScroll, c.boxScrollX = nil, nil
 	c.viewDocument()
 	c.changed()
 	return nil
@@ -218,6 +218,11 @@ func (c *Screen) settle() {
 	for n := range c.boxScroll {
 		if !c.attached(n) {
 			delete(c.boxScroll, n)
+		}
+	}
+	for n := range c.boxScrollX {
+		if !c.attached(n) {
+			delete(c.boxScrollX, n)
 		}
 	}
 	if n := c.focused; n != nil {
@@ -382,6 +387,10 @@ func (c *Screen) adopt(t *html.Node, old map[string]*html.Node) {
 		if offset, ok := c.boxScroll[o]; ok {
 			c.boxScroll[n] = offset
 			delete(c.boxScroll, o)
+		}
+		if offset, ok := c.boxScrollX[o]; ok {
+			c.boxScrollX[n] = offset
+			delete(c.boxScrollX, o)
 		}
 		if f := c.fields[o]; f != nil {
 			c.fields[n] = f

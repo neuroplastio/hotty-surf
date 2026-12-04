@@ -239,6 +239,7 @@ pkg neuroplast.io/hotty-surf/surftui, method (*Screen) Resize(int, int)
 pkg neuroplast.io/hotty-surf/surftui, method (*Screen) ResizeMode(int, int) string
 pkg neuroplast.io/hotty-surf/surftui, method (*Screen) Selection() string
 pkg neuroplast.io/hotty-surf/surftui, method (*Screen) Wheel(int, int, int) bool
+pkg neuroplast.io/hotty-surf/surftui, method (*Screen) WheelX(int, int, int) bool
 pkg neuroplast.io/hotty-surf/surftui, method (*Screen) Write([]byte) (int, error)
 pkg neuroplast.io/hotty-surf/surftui, type Attr uint8
 pkg neuroplast.io/hotty-surf/surftui, type Cell struct

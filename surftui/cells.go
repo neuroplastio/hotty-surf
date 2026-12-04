@@ -114,6 +114,7 @@ type Screen struct {
 	revealAfter *html.Node
 	revealWhere string
 	boxScroll   map[*html.Node]int
+	boxScrollX  map[*html.Node]int // overflow-x boxes' offsets across
 	// view is what view events last reported (view.go).
 	view viewing
 
@@ -238,6 +239,41 @@ func (c *Screen) Click(col, row int) (taken bool) {
 	taken = c.Press(col, row, 0, hotty.ButtonPrimary)
 	c.ReleaseButton(col, row, 0, hotty.ButtonPrimary)
 	return taken
+}
+
+// WheelX scrolls the overflow-x box under the cell at col, row across by
+// cols, right for a positive number: a horizontal wheel, or a wheel with
+// Shift. It takes a wheel over a box that scrolls across even at its edge.
+func (c *Screen) WheelX(col, row, cols int) (taken bool) {
+	if c.body == nil || cols == 0 || col < 0 || row < 0 || col >= c.cols || row >= c.rows {
+		return false
+	}
+	l := c.layout()
+	y := row + c.scroll
+	if y < 0 || y >= len(l.cv.rows) {
+		return false
+	}
+	for n := l.cv.rows[y][col].own; n != nil; n = n.Parent {
+		box, ok := l.scrollsX[n]
+		if !ok || box.content <= box.view.w {
+			continue
+		}
+		old := c.boxScrollX[n]
+		if to := max(min(old+cols, box.content-box.view.w), 0); to != old {
+			c.setScrollX(n, to)
+			c.lay, c.rehit = nil, true
+		}
+		return true
+	}
+	return false
+}
+
+// setScrollX sets an overflow-x box's offset.
+func (c *Screen) setScrollX(n *html.Node, off int) {
+	if c.boxScrollX == nil {
+		c.boxScrollX = map[*html.Node]int{}
+	}
+	c.boxScrollX[n] = off
 }
 
 // Wheel scrolls what is under the cell at col, row by lines, down for a

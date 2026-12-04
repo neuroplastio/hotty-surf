@@ -220,10 +220,15 @@ func (h *Host) Update(msg tea.Msg) (tea.Msg, tea.Cmd) {
 		if !in {
 			return msg, nil
 		}
-		switch m.Button {
-		case tea.MouseWheelDown:
+		shift := m.Mod&tea.ModShift != 0
+		switch {
+		case m.Button == tea.MouseWheelRight, shift && m.Button == tea.MouseWheelDown:
+			h.scr.WheelX(x, y, 6)
+		case m.Button == tea.MouseWheelLeft, shift && m.Button == tea.MouseWheelUp:
+			h.scr.WheelX(x, y, -6)
+		case m.Button == tea.MouseWheelDown:
 			h.scr.Wheel(x, y, 3)
-		case tea.MouseWheelUp:
+		case m.Button == tea.MouseWheelUp:
 			h.scr.Wheel(x, y, -3)
 		}
 		h.settle()

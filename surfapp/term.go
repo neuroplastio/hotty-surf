@@ -256,10 +256,15 @@ func inCells(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-ch
 			case uv.MouseMotionEvent:
 				c.scr.Move(ev.X, ev.Y, input.MouseMods(ev.Mod))
 			case uv.MouseWheelEvent:
-				switch ev.Button {
-				case uv.MouseWheelDown:
+				shift := ev.Mod&uv.ModShift != 0
+				switch {
+				case ev.Button == uv.MouseWheelRight, shift && ev.Button == uv.MouseWheelDown:
+					c.scr.WheelX(ev.X, ev.Y, 6)
+				case ev.Button == uv.MouseWheelLeft, shift && ev.Button == uv.MouseWheelUp:
+					c.scr.WheelX(ev.X, ev.Y, -6)
+				case ev.Button == uv.MouseWheelDown:
 					c.scr.Wheel(ev.X, ev.Y, 3)
-				case uv.MouseWheelUp:
+				case ev.Button == uv.MouseWheelUp:
 					c.scr.Wheel(ev.X, ev.Y, -3)
 				}
 			}

@@ -25,6 +25,9 @@ type canvas struct {
 	w     int
 	rows  [][]cell
 	clips []rect
+	// over are the overflow-x boxes being drawn, innermost last, which
+	// learn the rows that run on past their edges.
+	over []*overflow
 	// free counts each row's cells that are no element's, which own
 	// fills: a row with none left it passes over (a block's ancestors
 	// mark the cells it marked).
@@ -73,8 +76,46 @@ func (cv *canvas) set(r []cell, x, y int, k cell) {
 	r[x] = k
 }
 
+// An overflow is an overflow-x box being drawn: its clip, and its rows
+// whose text runs on past its left or right edge.
+type overflow struct {
+	box  rect
+	rows map[int]uint8
+}
+
+const (
+	spillLeft uint8 = 1 << iota
+	spillRight
+)
+
+// spilled notes a character drawn at x, y outside the innermost
+// overflow-x box, where the box holds that row.
+func (cv *canvas) spilled(x, y, w int, ch string) {
+	o := cv.over[len(cv.over)-1]
+	b := o.box
+	if y < b.y || y >= b.y+b.h || ch == " " || ch == "" {
+		return
+	}
+	var end uint8
+	switch {
+	case x < b.x:
+		end = spillLeft
+	case x+w > b.x+b.w:
+		end = spillRight
+	default:
+		return
+	}
+	if o.rows == nil {
+		o.rows = map[int]uint8{}
+	}
+	o.rows[y] |= end
+}
+
 // put draws one character at x, y, and says how many cells it took.
 func (cv *canvas) put(x, y int, ch string, w int, lk look, own *html.Node) {
+	if len(cv.over) > 0 {
+		cv.spilled(x, y, w, ch)
+	}
 	if y < 0 || x < 0 || x+w > cv.w || w <= 0 {
 		return
 	}

@@ -79,6 +79,7 @@ type fieldAt struct {
 type scrollAt struct {
 	n   *html.Node
 	off int
+	x   bool // the box's offset across (overflow-x), not down
 }
 
 // depAt is an element whose subtree a layout read, beyond its own: it
@@ -104,6 +105,8 @@ const (
 	oSub                  // a child's laid, done in turn
 	oRun                  // puts of one cell each along a row: w of cells from v
 	oTrack                // a slider's track, where a drag on it is measured
+	oScrollX              // an overflow-x box: v its content's width
+	oAdjustX              // an overflow-x box scrolled past its end, scrolled back
 )
 
 type lop struct {
@@ -354,7 +357,11 @@ func (l *layout) holds(r *laid) bool {
 		}
 	}
 	for _, s := range r.scrolls {
-		if l.c.boxScroll[s.n] != s.off {
+		off := l.c.boxScroll[s.n]
+		if s.x {
+			off = l.c.boxScrollX[s.n]
+		}
+		if off != s.off {
 			return false
 		}
 	}
@@ -423,6 +430,11 @@ func (l *layout) replay(r *laid, x, y int) {
 			// (scrolls) being the one adjusted. Done as the pass did it,
 			// all the same.
 			l.c.boxScroll[o.n] = int(o.v)
+			l.adjusted = true
+		case oScrollX:
+			l.scrollsX[o.n] = scrollBox{view: rect{ox, oy, w, h}, content: int(o.v)}
+		case oAdjustX:
+			l.c.setScrollX(o.n, int(o.v))
 			l.adjusted = true
 		case oHeight:
 			l.setHeight(o.n, int(o.v))

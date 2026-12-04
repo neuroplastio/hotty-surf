@@ -158,16 +158,22 @@ func (c *cellsView) input(ev hottyterm.Event) (quit bool) {
 			c.mouse.Move(ev.X, c.mouseRow(ev.Y), input.MouseMods(ev.Mod))
 		}
 	case uv.MouseWheelEvent:
-		n := 3
-		if ev.Button == uv.MouseWheelUp {
-			n = -3
-		} else if ev.Button != uv.MouseWheelDown {
-			return false
-		}
+		scr, y := c.app, ev.Y
 		if c.devRows > 0 && ev.Y >= c.top() {
-			c.dev.Wheel(ev.X, ev.Y-c.top(), n)
-		} else {
-			c.app.Wheel(ev.X, ev.Y, n)
+			scr, y = c.dev, ev.Y-c.top()
+		}
+		shift := ev.Mod&uv.ModShift != 0
+		switch {
+		case ev.Button == uv.MouseWheelRight, shift && ev.Button == uv.MouseWheelDown:
+			scr.WheelX(ev.X, y, 6)
+		case ev.Button == uv.MouseWheelLeft, shift && ev.Button == uv.MouseWheelUp:
+			scr.WheelX(ev.X, y, -6)
+		case ev.Button == uv.MouseWheelDown:
+			scr.Wheel(ev.X, y, 3)
+		case ev.Button == uv.MouseWheelUp:
+			scr.Wheel(ev.X, y, -3)
+		default:
+			return false
 		}
 	}
 	return false

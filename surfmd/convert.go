@@ -157,8 +157,9 @@ func (c *converter) code(w util.BufWriter, n ast.Node, lang string) error {
 		return code.Block(src.String(), lang, 0).Render(c.ctx, w)
 	}
 	// In the cells a block is a band of the muted ground, a column in
-	// from each side, so it stands apart from the prose around it.
-	w.WriteString(`<div class="bg-muted px-2">`)
+	// from each side, so it stands apart from the prose around it, and
+	// its lines run on to its right, scrolled across (overflow-x).
+	w.WriteString(`<div class="bg-muted px-2 overflow-x-auto">`)
 	if err := code.Block(src.String(), lang, 0).Render(c.ctx, w); err != nil {
 		return err
 	}

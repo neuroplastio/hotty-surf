@@ -71,6 +71,7 @@ type box struct {
 	look        look // what the element adds to its text's look
 	list        string
 	scrollY     bool
+	scrollX     bool // overflow-x: auto or scroll
 	maxHeight   string
 	// The stand-ins (SUBSET.md): a width and a largest one, in cells (0
 	// for none); one line with … (truncate); not made narrower in a row
@@ -297,6 +298,8 @@ func (b *box) class(c string) {
 	switch c {
 	case "overflow-y-auto", "overflow-y-scroll", "overflow-auto", "overflow-scroll":
 		b.scrollY = true
+	case "overflow-x-auto", "overflow-x-scroll":
+		b.scrollX = true
 	case "hidden", "sr-only":
 		b.display = dNone
 	case "block":
@@ -447,6 +450,8 @@ func (b *box) inline(style string) {
 		switch k {
 		case "overflow", "overflow-y":
 			b.scrollY = v == "auto" || v == "scroll"
+		case "overflow-x":
+			b.scrollX = v == "auto" || v == "scroll"
 		case "max-height", "height":
 			b.maxHeight = v
 			if k == "height" {

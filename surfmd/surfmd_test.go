@@ -80,7 +80,7 @@ func TestElements(t *testing.T) {
 // cellsClasses are the classes the cells' markup adds, which surftui reads
 // by name and no stylesheet need define.
 var cellsClasses = map[string]bool{
-	"pl-4": true, "list-disc": true, "list-decimal": true, "px-2": true, "bg-muted": true,
+	"pl-4": true, "list-disc": true, "list-decimal": true, "px-2": true, "overflow-x-auto": true, "bg-muted": true,
 	"text-primary": true, "text-foreground": true, "text-muted-foreground": true, "text-chart-2": true, "text-chart-3": true, "text-chart-4": true, "text-chart-5": true,
 }
 

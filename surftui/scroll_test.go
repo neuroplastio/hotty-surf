@@ -2,6 +2,7 @@ package surftui_test
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -81,3 +82,50 @@ func TestNestedOverflowReveal(t *testing.T) {
 		t.Fatalf("nested reveal:\n%s", got)
 	}
 }
+
+// An overflow-x box keeps its lines whole, cut at its edge with a › on
+// the rows that go on, and a wheel across scrolls them, a ‹ on the rows
+// that start before its left edge. Prose in it still wraps.
+func TestOverflowXWheel(t *testing.T) {
+	c := surftui.New(20, 6, nil)
+	doc := `<div id="root"><div id="code" class="overflow-x-auto"><pre>short
+abcdefghijklmnopqrstuvwxyz</pre><p>two words wrap here as prose</p></div><p>after</p></div>`
+	if _, err := c.Write([]byte(hotty.Doc("test", doc))); err != nil {
+		t.Fatal(err)
+	}
+	lines := func() []string {
+		ls := c.Lines()
+		for i, l := range ls {
+			ls[i] = strings.TrimRight(sgr.ReplaceAllString(l, ""), " ")
+		}
+		return ls
+	}
+	got := lines()
+	want := []string{"short", "abcdefghijklmnopqrs›", "two words wrap here", "as prose", "after"}
+	for i, w := range want {
+		if got[i] != w {
+			t.Fatalf("row %d: %q, want %q\n%s", i, got[i], w, strings.Join(got, "\n"))
+		}
+	}
+	if c.WheelX(0, 4, 6) {
+		t.Fatal("a wheel across outside the box was taken")
+	}
+	if !c.WheelX(2, 1, 6) {
+		t.Fatal("a wheel across over the box wasn't taken")
+	}
+	if got := lines(); got[1] != "‹hijklmnopqrstuvwxyz" || got[0] != "‹" {
+		t.Fatalf("scrolled 6:\n%s", strings.Join(got, "\n"))
+	}
+	// Past the end it stops at the end, and back past the start at it.
+	c.WheelX(2, 1, 50)
+	if got := lines(); got[1] != "‹hijklmnopqrstuvwxyz" {
+		t.Fatalf("past the end:\n%s", strings.Join(got, "\n"))
+	}
+	c.WheelX(2, 1, -50)
+	if got := lines(); got[1] != "abcdefghijklmnopqrs›" || got[0] != "short" {
+		t.Fatalf("back to the start:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// sgr is an SGR sequence in Lines.
+var sgr = regexp.MustCompile("\x1b\\[[0-9;]*m")
