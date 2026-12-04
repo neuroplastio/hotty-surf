@@ -16,8 +16,12 @@ selections continue to use the focused field's keymap.
 
 - **Blocks** stack, as wide as their container. Inline content (text,
   `span`, `a`, `b`, `code`, `label`, …) flows in lines and wraps at
-  spaces; a word longer than the line breaks anywhere. White space
-  collapses, except in `pre`, `textarea` and `whitespace-pre*`.
+  spaces; a word longer than the line breaks anywhere. Words with no
+  space between them, across elements too (`(`, a `code`, `).`), break
+  only where together they are wider than a line. A space a line breaks
+  at isn't drawn. White space collapses, except in `pre`, `textarea` and
+  `whitespace-pre*`; there a line too long for its box goes on in the
+  next row after a dim `↪` and a cell.
 - **Flex** (`flex`, `display:flex`): a row puts its items side by side,
   each as wide as its content; the room left goes to items that grow
   (`flex-1`, `grow`, `flex:1`, a `w-full` or Basecoat `input` field), or
@@ -32,7 +36,10 @@ selections continue to use the focused field's keymap.
   `padding`. Tailwind's step is 4px; a column is taken as 8px and a row as
   16px, so `p-2` is a column and no row, `p-4` two columns and a row.
 - **Tables**: columns as wide as their widest cell, two cells apart, a rule
-  under the head; too little room is taken from the widest column.
+  under the head. With too little room, each column is as wide as its
+  longest word and the rest is shared out by how much wider each would
+  be, as a browser's automatic layout shares it; with too little for the
+  words, it is taken from the widest column.
   `colspan` and `rowspan` are not read.
 - **Lists** have no marker (Tailwind's preflight), but with `list-disc`
   (`• `) or `list-decimal` (`1. `).

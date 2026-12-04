@@ -1134,8 +1134,75 @@ func vBar(n *html.Node, st box) bool {
 		strings.TrimSpace(textOf(n)) == "│"
 }
 
+// fitColumns is the widths of columns whose content (want) is wider than
+// room, as a browser's automatic table layout gives them: each column
+// its longest word first, then the room left in proportion to how much
+// more each wants. Where the words don't fit either, it is their widths,
+// for the caller to take from the widest.
+func fitColumns(rows [][]*html.Node, want []int, span func(*html.Node) int, room int) []int {
+	least := make([]int, len(want))
+	for _, cells := range rows {
+		c := 0
+		for _, td := range cells {
+			if span(td) == 1 && c < len(least) {
+				least[c] = max(least[c], longestWord(td))
+			}
+			c += span(td)
+		}
+	}
+	got := make([]int, len(want))
+	sumLeast, more := 0, 0
+	for j := range want {
+		got[j] = min(least[j], want[j])
+		sumLeast += got[j]
+		more += want[j] - got[j]
+	}
+	left := room - sumLeast
+	if left <= 0 || more == 0 {
+		return got
+	}
+	given := 0
+	for j := range want {
+		add := (want[j] - got[j]) * left / more
+		got[j] += add
+		given += add
+	}
+	// What rounding left goes to the columns that want the most more.
+	for left -= given; left > 0; left-- {
+		wi := -1
+		for j := range want {
+			if got[j] < want[j] && (wi < 0 || want[j]-got[j] > want[wi]-got[wi]) {
+				wi = j
+			}
+		}
+		if wi < 0 {
+			break
+		}
+		got[wi]++
+	}
+	return got
+}
+
+// longestWord is the width of the widest run between spaces in n's text,
+// across its elements as inline's words glue: the least a column holding
+// n is wide before a word of it breaks.
+func longestWord(n *html.Node) int {
+	var b strings.Builder
+	walk(n, func(k *html.Node) {
+		if k.Type == html.TextNode && !inSVG(k) {
+			b.WriteString(k.Data)
+		}
+	})
+	most := 0
+	for f := range strings.FieldsSeq(b.String()) {
+		most = max(most, widthOf(charsOf(f)))
+	}
+	return most
+}
+
 // table lays out a table: its rows' cells in columns as wide as their
-// widest cell, two cells apart, a rule under its head.
+// widest cell, two cells apart, a rule under its head. Where they are
+// too wide together, fitColumns shares the room out.
 func (l *layout) table(n *html.Node, x, y, w int, in inh) (h, used int) {
 	type row struct {
 		tr    *html.Node
@@ -1229,7 +1296,18 @@ func (l *layout) table(n *html.Node, x, y, w int, in inh) (h, used int) {
 		sum += cw
 	}
 	used = max(used, sum+gap*(ncols-1))
+	if over := sum + gap*(ncols-1) - w; !l.measuring && over > 0 {
+		cells := make([][]*html.Node, len(rows))
+		for i, r := range rows {
+			cells[i] = r.cells
+		}
+		colW = fitColumns(cells, colW, span, w-gap*(ncols-1))
+	}
 	if !l.measuring {
+		sum = 0
+		for _, cw := range colW {
+			sum += cw
+		}
 		for over := sum + gap*(ncols-1) - w; over > 0; over-- {
 			wi := 0
 			for j := range colW {
@@ -1308,9 +1386,66 @@ func (l *layout) inline(nodes []*html.Node, stop *html.Node, x, y, w int, in inh
 	}
 	cx, cy, lineH := 0, 0, 1
 	lineUsed := false
+	// A space between words is drawn when the word after it is: at the
+	// end of a line it is where the line breaks, and shows nothing (a
+	// link's underline doesn't run on into it). In kept white space (pre)
+	// the spaces a line breaks at start the next one, after its ↪, so
+	// that the line's text is all there: a terminal's copy drops the
+	// spaces a row ends with.
+	type spaceAt struct {
+		p *piece
+		x int
+	}
+	var pend []spaceAt
 	newline := func() {
 		cy += lineH
 		cx, lineH, lineUsed = 0, 1, false
+		pend = pend[:0]
+	}
+	flush := func() {
+		for _, s := range pend {
+			l.paint(s.p.chars, x+s.x, y+cy, s.p.look, s.p.own, stop)
+		}
+		pend = pend[:0]
+	}
+	// wrap starts a line where the text ran out of room: in kept white
+	// space, after a dim ↪ and a cell, so that a line of code that goes
+	// on reads as one, not as the next, and then the spaces it broke at.
+	wrap := func(p piece) {
+		carry := 0
+		if in.pre {
+			carry = len(pend)
+		}
+		var kept []spaceAt
+		if carry > 0 {
+			kept = append(kept, pend...)
+		}
+		newline()
+		if in.pre && w > 4 {
+			l.paint([]char{{"↪", 1}}, x, y+cy, p.look|lDim, p.own, stop)
+			cx = 2
+		}
+		for _, s := range kept {
+			if cx+1 > w {
+				break
+			}
+			l.paint(s.p.chars, x+cx, y+cy, s.p.look, s.p.own, stop)
+			cx++
+		}
+	}
+	// glued is the width of the words from i on with no space between
+	// them, which a line breaks only where they are too wide for a line
+	// of their own: a code span or a link and the punctuation around it,
+	// "(" + "X25519MLKEM768" + ").", stay together.
+	glued := func(i int) int {
+		gw := 0
+		for _, q := range ps[i:] {
+			if q.kind != pWord {
+				break
+			}
+			gw += q.w
+		}
+		return gw
 	}
 	// cut ends a truncate's one line: … in its last cell, and nothing
 	// after it.
@@ -1321,10 +1456,12 @@ func (l *layout) inline(nodes []*html.Node, stop *html.Node, x, y, w int, in inh
 		cx, cut, lineUsed = at+1, true, true
 		used = max(used, cx)
 	}
-	for _, p := range ps {
+	for i, p := range ps {
 		if cut {
 			break
 		}
+		// after says p goes on from the word before it with no space.
+		after := i > 0 && ps[i-1].kind == pWord
 		if in.nowrap && !l.measuring {
 			switch {
 			case p.kind == pBreak:
@@ -1333,6 +1470,7 @@ func (l *layout) inline(nodes []*html.Node, stop *html.Node, x, y, w int, in inh
 				p.kind == pWord && cx+p.w > w,
 				p.kind == pAtom && cx > 0 && cx+p.w > w:
 				if p.kind == pWord {
+					flush()
 					// As much of the word as leaves the last cell for …
 					for _, ch := range p.chars {
 						if cx+ch.w > w-1 {
@@ -1355,12 +1493,18 @@ func (l *layout) inline(nodes []*html.Node, stop *html.Node, x, y, w int, in inh
 				continue
 			}
 			if cx+1 > w {
-				newline()
 				if !p.hard {
+					newline()
 					continue
 				}
+				pend = append(pend, spaceAt{&ps[i], cx})
+				wrap(p)
+				continue
 			}
-			l.paint(p.chars, x+cx, y+cy, p.look, p.own, stop)
+			if !p.hard {
+				flush()
+			}
+			pend = append(pend, spaceAt{&ps[i], cx})
 			cx++
 		case pWord:
 			if l.cv == nil && w >= infinite/2 {
@@ -1373,12 +1517,23 @@ func (l *layout) inline(nodes []*html.Node, stop *html.Node, x, y, w int, in inh
 				}
 				continue
 			}
-			if cx > 0 && cx+p.w > w {
-				newline()
+			// room is a wrapped line's, after its ↪ and the spaces wrap
+			// carries to it.
+			room := w - lead(in.pre, w)
+			if in.pre {
+				room -= len(pend)
 			}
+			// Words glued to the one before go on in its line, broken
+			// where the line ends, as overflow-wrap: anywhere breaks.
+			// In kept white space, words too wide for a line of their own
+			// fill the line they start in, as code reads best.
+			if gw := glued(i); !after && cx > lead(in.pre, w) && (cx+p.w > w && !(in.pre && gw > room) || cx+gw > w && gw <= room) {
+				wrap(p)
+			}
+			flush()
 			for _, ch := range p.chars {
-				if cx > 0 && cx+ch.w > w {
-					newline()
+				if cx > lead(in.pre, w) && cx+ch.w > w {
+					wrap(p)
 				}
 				if ch.w > w {
 					// A wide character in a box one cell wide: it would
@@ -1403,6 +1558,7 @@ func (l *layout) inline(nodes []*html.Node, stop *html.Node, x, y, w int, in inh
 				newline()
 			}
 			aw = min(aw, w)
+			flush()
 			l.paintAtom(p, x+cx, y+cy, aw, stop)
 			cx += aw
 			lineH = max(lineH, p.h)
@@ -1416,6 +1572,15 @@ func (l *layout) inline(nodes []*html.Node, stop *html.Node, x, y, w int, in inh
 		h += lineH
 	}
 	return h, used
+}
+
+// lead is the cells a wrapped line starts after: the ↪ and its gap in
+// kept white space (inline's wrap), none elsewhere.
+func lead(pre bool, w int) int {
+	if pre && w > 4 {
+		return 2
+	}
+	return 0
 }
 
 // paint draws characters at x, y as own's, and grows the boxes of own and

@@ -61,7 +61,10 @@ type Image struct {
 // https and mailto, and is otherwise its text. An image is an <img> where
 // Props.Image allows it, and its alt text in the cells.
 // In the cells (surfui.ModeOf not ModeHotty) it adds the utility classes
-// surftui reads for lists, quotes and the gaps between blocks.
+// surftui reads for lists, quotes and the gaps between blocks, and the
+// colours that stand in for sizes and faces there: headings by level, a
+// rule under the title, code spans and links in colours of their own,
+// and code blocks on the muted ground.
 //
 // Register its stylesheet (Register) on the Registry the surface's sheet
 // comes from.

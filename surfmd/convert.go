@@ -83,10 +83,22 @@ func (c *converter) blocks(w util.BufWriter, parent ast.Node) error {
 func (c *converter) block(w util.BufWriter, n ast.Node) error {
 	switch n := n.(type) {
 	case *ast.Heading:
-		h := "h" + strconv.Itoa(min(max(n.Level, 1), 6))
-		w.WriteString("<" + h + ">")
+		level := min(max(n.Level, 1), 6)
+		h := "h" + strconv.Itoa(level)
+		if c.cells && level == 1 {
+			// The title over its rule, with no gap between them.
+			w.WriteString(`<div>`)
+		}
+		w.WriteString("<" + h)
+		if c.cells {
+			w.WriteString(` class="` + headingClass[level] + `"`)
+		}
+		w.WriteString(">")
 		c.inlines(w, n)
 		w.WriteString("</" + h + ">")
+		if c.cells && level == 1 {
+			w.WriteString("<hr></div>")
+		}
 	case *ast.Paragraph:
 		w.WriteString("<p>")
 		c.inlines(w, n)
@@ -137,8 +149,30 @@ func (c *converter) code(w util.BufWriter, n ast.Node, lang string) error {
 		seg := lines.At(i)
 		src.Write(seg.Value(c.src))
 	}
-	return code.Block(src.String(), lang, 0).Render(c.ctx, w)
+	if !c.cells {
+		return code.Block(src.String(), lang, 0).Render(c.ctx, w)
+	}
+	// In the cells a block is a band of the muted ground, a column in
+	// from each side, so it stands apart from the prose around it.
+	w.WriteString(`<div class="bg-muted px-2">`)
+	if err := code.Block(src.String(), lang, 0).Render(c.ctx, w); err != nil {
+		return err
+	}
+	w.WriteString(`</div>`)
+	return nil
 }
+
+// headingClass is a heading's colour in the cells, where every level is
+// as large as the text: the title and a section in the accent, the
+// levels below in the text's, a subsection's subsections muted.
+var headingClass = [7]string{1: "text-primary", 2: "text-primary", 3: "text-foreground", 4: "text-muted-foreground", 5: "text-muted-foreground", 6: "text-muted-foreground"}
+
+// codeClass is an inline code span's colour in the cells, where its face
+// is the text's.
+const codeClass = "text-chart-2"
+
+// linkClass is a link's colour in the cells, besides its underline.
+const linkClass = "text-primary"
 
 func (c *converter) list(w util.BufWriter, n *ast.List) error {
 	tag, class := "ul", "list-disc pl-4"
@@ -262,7 +296,11 @@ func (c *converter) inline(w util.BufWriter, n ast.Node) {
 			esc.Write(w, n.Value)
 		}
 	case *ast.CodeSpan:
-		w.WriteString("<code>")
+		if c.cells {
+			w.WriteString(`<code class="` + codeClass + `">`)
+		} else {
+			w.WriteString("<code>")
+		}
 		for t := n.FirstChild(); t != nil; t = t.NextSibling() {
 			var v []byte
 			switch t := t.(type) {
@@ -295,7 +333,7 @@ func (c *converter) inline(w util.BufWriter, n ast.Node) {
 			c.inlines(w, n)
 			return
 		}
-		w.WriteString(`<a href="` + href + `">`)
+		c.openLink(w, href)
 		c.inlines(w, n)
 		w.WriteString("</a>")
 	case *ast.AutoLink:
@@ -305,7 +343,7 @@ func (c *converter) inline(w util.BufWriter, n ast.Node) {
 		}
 		href, ok := safe(url)
 		if ok {
-			w.WriteString(`<a href="` + href + `">`)
+			c.openLink(w, href)
 		}
 		esc.RawWrite(w, n.Label(c.src))
 		if ok {
@@ -336,6 +374,15 @@ func (c *converter) inline(w util.BufWriter, n ast.Node) {
 	default:
 		c.inlines(w, n)
 	}
+}
+
+// openLink writes a link's start tag, coloured in the cells.
+func (c *converter) openLink(w util.BufWriter, href string) {
+	w.WriteString(`<a href="` + href + `"`)
+	if c.cells {
+		w.WriteString(` class="` + linkClass + `"`)
+	}
+	w.WriteString(">")
 }
 
 // safe is url as an href, escaped for an attribute, when its scheme is

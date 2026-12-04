@@ -17,6 +17,7 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 
 	bookhighlight "neuroplast.io/hotty-surf/internal/core/highlight"
+	"neuroplast.io/hotty-surf/surfui"
 )
 
 // Stylesheet is the light and dark palette and layout for View. Append
@@ -43,8 +44,9 @@ func TokenClass(kind string) string { return bookhighlight.TokenClass(kind) }
 // uses the kit stylesheet and Chroma's broad lexer set; View wraps its
 // lines and uses a separate palette and a smaller lexer set.
 func Block(src, lang string, first int) templ.Component {
-	return templ.ComponentFunc(func(_ context.Context, w io.Writer) error {
-		_, err := io.WriteString(w, block(highlight(src, lang), lang, first))
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		cells := surfui.ModeOf(ctx) != surfui.ModeHotty
+		_, err := io.WriteString(w, block(highlight(src, lang), lang, first, cells))
 		return err
 	})
 }
@@ -54,7 +56,7 @@ func Block(src, lang string, first int) templ.Component {
 // number the box's first text. An empty line holds a space, to keep its
 // height. It is written in Go, not templ, because every byte in a pre is
 // shown.
-func block(lines [][]token, lang string, first int) string {
+func block(lines [][]token, lang string, first int, cells bool) string {
 	var b strings.Builder
 	b.WriteString(`<pre data-slot="code"`)
 	if lang != "" {
@@ -68,7 +70,7 @@ func block(lines [][]token, lang string, first int) string {
 		}
 		for _, t := range line {
 			text := html.EscapeString(t.text)
-			if c := class(t.kind); c != "" {
+			if c := class(t.kind, cells); c != "" {
 				b.WriteString(`<span class="` + c + `">` + text + `</span>`)
 			} else {
 				b.WriteString(text)
@@ -93,7 +95,19 @@ type token struct {
 
 // class is the class a token of kind is drawn with: the theme's, as the
 // kit's stylesheet has them. The kinds it has no colour for are plain.
-func class(kind string) string {
+// In the cells, whose face has no weights to tell tokens apart by,
+// strings, literals and meta take the chart's colours too.
+func class(kind string, cells bool) string {
+	if cells {
+		switch kind {
+		case "string":
+			return "text-chart-3"
+		case "literal":
+			return "text-chart-5"
+		case "meta":
+			return "text-chart-4"
+		}
+	}
 	switch kind {
 	case "comment":
 		return "text-muted-foreground"

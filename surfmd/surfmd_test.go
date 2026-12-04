@@ -79,7 +79,10 @@ func TestElements(t *testing.T) {
 
 // cellsClasses are the classes the cells' markup adds, which surftui reads
 // by name and no stylesheet need define.
-var cellsClasses = map[string]bool{"pl-4": true, "list-disc": true, "list-decimal": true}
+var cellsClasses = map[string]bool{
+	"pl-4": true, "list-disc": true, "list-decimal": true, "px-2": true, "bg-muted": true,
+	"text-primary": true, "text-foreground": true, "text-muted-foreground": true, "text-chart-2": true, "text-chart-3": true, "text-chart-4": true, "text-chart-5": true,
+}
 
 // Every prefix of a document, as a stream delivers it, renders without
 // fault: markup that parses, valid UTF-8 when the prefix is, and only
