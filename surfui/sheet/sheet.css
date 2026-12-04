@@ -1,0 +1,9 @@
+.sheet-box{position:absolute;left:0;right:0;bottom:0;pointer-events:none}
+.sheet-box{overflow:hidden}
+.sheet{box-sizing:border-box;position:absolute;left:0;right:0;pointer-events:auto;overflow:hidden;padding:0 calc(var(--spacing,4px)*4.5);border-radius:22px 22px 0 0;border-top:1px solid var(--color-border,#34468c);background:var(--color-popover,#1d2a60);color:var(--color-popover-foreground,inherit);box-shadow:0 -12px 30px #0008;cursor:grab}
+.sheet-handle{width:44px;height:5px;border-radius:3px;margin:10px auto 12px;background:var(--color-muted-foreground,#9aa3c7)}
+/* Deltas and release: the sheet's top is --sheet-top, the program's or the
+   host's notch, plus the host's translation while pulled. */
+.sheet-box .sheet{top:0;touch-action:none;translate:0 calc(max(var(--sheet-min,0), var(--sheet-top) + var(--hotty-translate-y,0)) * 1px);transition:translate .26s cubic-bezier(.2,.8,.2,1)}
+.sheet-box .sheet:is(:active,[data-hotty-drag]),.sheet-box.dragging .sheet{transition:none}
+.sheet[aria-busy=true]{outline:2px dashed var(--color-ring,#4fc1c6);outline-offset:-2px}
