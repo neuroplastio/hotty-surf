@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -249,4 +250,31 @@ func attrOf(n *html.Node, k string) string {
 		}
 	}
 	return ""
+}
+
+// In the cells a quote has its bar, an image says it is one, and code in
+// a table's cell has no ground of its own.
+func TestCellsQuoteImageTable(t *testing.T) {
+	src := "> quoted\n\n![a diagram](x.png)\n\n| k | v |\n|---|---|\n| `ab` | c |\n"
+	s := surf.New("md", surfmd.View(src, surfmd.Props{}), surfui.Stylesheet())
+	c := surftui.New(40, 20, func(e hotty.Event) { s.Event(e) })
+	s.Attach(c, hotty.Caps{})
+	doc, err := s.Document()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Write([]byte(hotty.Doc(s.Name(), doc)))
+	lines := regexp.MustCompile("\x1b\\[[0-9;]*m").ReplaceAllString(strings.Join(c.Lines(), "\n"), "")
+	for _, want := range []string{"│ quoted", "[a diagram]"} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("no %q in\n%s", want, lines)
+		}
+	}
+	for _, row := range c.Cells() {
+		for _, cell := range row {
+			if cell.Text == "a" && cell.Bg != "" {
+				t.Errorf("code in a cell on a ground: %+v", cell)
+			}
+		}
+	}
 }

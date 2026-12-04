@@ -276,10 +276,20 @@ func (p Palette) style(c Cell) string {
 		return strings.Join(parts, ";")
 	}
 	fg, bg := p.colour(c.Fg, false), p.colour(c.Bg, true)
-	if c.Fg == "muted-foreground" && p.Known() && raised[string(c.Bg)] {
-		// Muted text on a raised ground (a code block's comment) is
-		// lifted, to keep 4.5:1 there as it has on the page.
-		fg = tone(mix(p.Fg, p.Bg, 0.72))
+	if c.Fg == "muted-foreground" && raised[string(c.Bg)] {
+		if p.Known() {
+			// Muted text on a raised ground (a code block's comment) is
+			// lifted, to keep 4.5:1 there as it has on the page.
+			fg = tone(mix(p.Fg, p.Bg, 0.72))
+		} else {
+			// Until the terminal says its colours, the ground and muted
+			// text would both be its bright black: the text is its own
+			// colour, faint, instead.
+			fg = sgrColour{}
+			if a&Dim == 0 {
+				parts = append(parts, "2")
+			}
+		}
 	}
 	if a&Reverse != 0 {
 		// The keyboard's element: the accent behind its text, as a hotty

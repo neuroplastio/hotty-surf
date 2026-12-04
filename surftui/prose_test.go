@@ -98,3 +98,9 @@ func TestTableRecords(t *testing.T) {
 		"What  the second",
 	})
 }
+
+// A quote has a bar down its left, beside each of its rows.
+func TestBlockquoteBar(t *testing.T) {
+	got := plain(t, 20, `<blockquote class="pl-4">one two three four five six</blockquote>`)
+	same(t, got, []string{"│ one two three four", "│ five six"})
+}

@@ -55,8 +55,9 @@ type converter struct {
 	src   []byte
 	cells bool
 	imgs  []mdImage
-	// heading is set while a heading's inlines are written.
-	heading bool
+	// heading is set while a heading's inlines are written, cell while a
+	// table cell's are.
+	heading, cell bool
 }
 
 // entry is a source's markup, its images still to resolve.
@@ -117,7 +118,7 @@ func (c *converter) block(w util.BufWriter, n ast.Node) error {
 		return c.code(w, n, "")
 	case *ast.Blockquote:
 		if c.cells {
-			w.WriteString(`<blockquote class="flex flex-col gap-4 pl-4 text-muted-foreground">`)
+			w.WriteString(`<blockquote class="flex flex-col gap-4 pl-4">`)
 		} else {
 			w.WriteString("<blockquote>")
 		}
@@ -176,8 +177,10 @@ var headingClass = [7]string{1: "text-primary", 2: "text-primary", 3: "text-char
 // codeClass is an inline code span's look in the cells, where its face
 // is the text's: a colour of its own on the muted ground, which shows
 // where it starts and ends, and the spaces it holds. In a heading it
-// keeps the heading's colour.
-const codeClass, headingCodeClass = "text-chart-2 bg-muted", "bg-muted"
+// keeps the heading's colour; in a table cell it has no ground, the
+// cell's edges showing where it ends, as grounds stacked down a column
+// would merge into one block.
+const codeClass, headingCodeClass, cellCodeClass = "text-chart-2 bg-muted", "bg-muted", "text-chart-2"
 
 // linkClass is a link's colour in the cells, besides its underline.
 const linkClass = "text-primary"
@@ -260,7 +263,9 @@ func (c *converter) table(w util.BufWriter, n *east.Table) error {
 					bw.WriteString(` style="text-align: right"`)
 				}
 				bw.WriteString(">")
+				c.cell = true
 				c.inlines(bw, tc)
+				c.cell = false
 				bw.WriteString("</" + tag + ">")
 			}
 			bw.WriteString("</tr>")
@@ -306,8 +311,11 @@ func (c *converter) inline(w util.BufWriter, n ast.Node) {
 	case *ast.CodeSpan:
 		if c.cells {
 			class := codeClass
-			if c.heading {
+			switch {
+			case c.heading:
 				class = headingCodeClass
+			case c.cell:
+				class = cellCodeClass
 			}
 			w.WriteString(`<code class="` + class + `">`)
 		} else {
@@ -363,7 +371,9 @@ func (c *converter) inline(w util.BufWriter, n ast.Node) {
 		}
 	case *ast.Image:
 		if c.cells {
+			w.WriteString(`<span class="text-muted-foreground">[`)
 			c.inlines(w, n)
+			w.WriteString(`]</span>`)
 			break
 		}
 		var alt bytes.Buffer

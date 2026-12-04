@@ -19,3 +19,16 @@ func TestPaletteMutedOnRaised(t *testing.T) {
 		t.Errorf("on the muted ground: %q", code)
 	}
 }
+
+// Before the terminal's colours are known, muted text on a raised ground
+// is never the ground's colour.
+func TestPaletteMutedOnRaisedUnknown(t *testing.T) {
+	var p Palette
+	code := p.style(Cell{Text: "x", Fg: "muted-foreground", Bg: "muted"})
+	if code != "2;100" {
+		t.Errorf("on the muted ground, colours unknown: %q", code)
+	}
+	if page := p.style(Cell{Text: "x", Fg: "muted-foreground"}); page != "90" {
+		t.Errorf("on the page, colours unknown: %q", page)
+	}
+}
