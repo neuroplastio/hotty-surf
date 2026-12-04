@@ -1,7 +1,7 @@
-// Package termpaint paints a surftui.Screen's cells on a terminal that is
-// no hotty host, in that terminal's own colours: what a hotty host does for
-// a document with --hotty-fg, --hotty-bg and --hotty-ansi-* (SPEC,
-// styling), done in cells.
+// A Palette paints a Screen's cells on a terminal that is no hotty host,
+// in that terminal's own colours: what a hotty host does for a document
+// with --hotty-fg, --hotty-bg and --hotty-ansi-* (SPEC, styling), done in
+// cells.
 //
 // The kit's roles become the terminal's colours. The accents (primary,
 // destructive, the charts, --hotty-ansi-N) are its palette's entries, sent
@@ -12,15 +12,14 @@
 // color-mix; until it has, or where it never says, they fall back to the
 // palette's bright black. The terminal's background itself is never
 // painted, so a translucent terminal stays translucent.
-package termpaint
+
+package surftui
 
 import (
 	"fmt"
 	"image/color"
 	"strconv"
 	"strings"
-
-	"neuroplast.io/hotty-surf/surftui"
 )
 
 // Palette is what the painter knows of the terminal's colours.
@@ -59,13 +58,13 @@ func mix(fg, bg color.Color, t float64) [3]uint8 {
 
 // A colour as SGR parameters: an index into the palette (0–15), a
 // truecolour, or none (the terminal's default).
-type paint struct {
+type sgrColour struct {
 	kind  uint8 // 0 none, 1 index, 2 rgb
 	index uint8
 	rgb   [3]uint8
 }
 
-func (c paint) sgr(bg bool) string {
+func (c sgrColour) sgr(bg bool) string {
 	switch c.kind {
 	case 1:
 		base := 30
@@ -86,8 +85,8 @@ func (c paint) sgr(bg bool) string {
 	return ""
 }
 
-func idx(i uint8) paint     { return paint{kind: 1, index: i} }
-func tone(c [3]uint8) paint { return paint{kind: 2, rgb: c} }
+func idx(i uint8) sgrColour     { return sgrColour{kind: 1, index: i} }
+func tone(c [3]uint8) sgrColour { return sgrColour{kind: 2, rgb: c} }
 func (p Palette) accent() uint8 {
 	if p.Dark() {
 		return 12 // bright blue, as --hotty-accent under a dark scheme
@@ -106,15 +105,15 @@ var xterm = [16][3]uint8{
 
 // base is a role's colour drawn as itself, and whether it has one: an
 // index, a tone, or none for the terminal's own.
-func (p Palette) base(name string, bg bool) (paint, bool) {
+func (p Palette) base(name string, bg bool) (sgrColour, bool) {
 	switch name {
 	case "", "foreground", "card-foreground", "popover-foreground", "secondary-foreground",
 		"accent-foreground", "sidebar-foreground", "sidebar-accent-foreground":
-		return paint{}, false
+		return sgrColour{}, false
 	case "background", "card", "sidebar":
-		return paint{}, false // the terminal's own: never painted
+		return sgrColour{}, false // the terminal's own: never painted
 	case "popover":
-		return p.toneOr(0.06, paint{}), true
+		return p.toneOr(0.06, sgrColour{}), true
 	case "primary", "ring", "sidebar-primary", "sidebar-ring", "chart-1":
 		return idx(p.accent()), true
 	case "primary-foreground", "sidebar-primary-foreground":
@@ -152,17 +151,17 @@ func (p Palette) base(name string, bg bool) (paint, bool) {
 	}
 	switch name {
 	case "hotty-fg":
-		return paint{}, false
+		return sgrColour{}, false
 	case "hotty-bg":
-		return paint{}, false
+		return sgrColour{}, false
 	case "hotty-accent":
 		return idx(p.accent()), true
 	}
-	return paint{}, false // a role of the app's own: the terminal's colour
+	return sgrColour{}, false // a role of the app's own: the terminal's colour
 }
 
 // toneOr is fg over bg at t, or fallback where they aren't known.
-func (p Palette) toneOr(t float64, fallback paint) paint {
+func (p Palette) toneOr(t float64, fallback sgrColour) sgrColour {
 	if !p.Known() {
 		return fallback
 	}
@@ -171,7 +170,7 @@ func (p Palette) toneOr(t float64, fallback paint) paint {
 
 // colour is a role as a colour: its base, or for "name/NN" its base at
 // NN% over the background (Tailwind's opacity).
-func (p Palette) colour(r surftui.Role, bg bool) paint {
+func (p Palette) colour(r Role, bg bool) sgrColour {
 	name, pct, tinted := strings.Cut(string(r), "/")
 	c, ok := p.base(name, bg)
 	if !ok || !tinted {
@@ -183,7 +182,7 @@ func (p Palette) colour(r surftui.Role, bg bool) paint {
 	}
 	if !p.Known() {
 		if bg && n < 50 {
-			return paint{} // a faint tint the palette can't show: none
+			return sgrColour{} // a faint tint the palette can't show: none
 		}
 		return c
 	}
@@ -204,55 +203,74 @@ func (p Palette) colour(r surftui.Role, bg bool) paint {
 // text needs more of the text's colour.
 var raised = map[string]bool{"muted": true, "secondary": true, "accent": true, "sidebar-accent": true}
 
+// Rows is each of rows as the SGR runs that draw it from its first
+// column, every row ending in a reset: for a program that places the rows
+// itself (a pager, a page prerendered at a width).
+func (p Palette) Rows(rows [][]Cell) []string {
+	out := make([]string, len(rows))
+	var b strings.Builder
+	for y, row := range rows {
+		b.Reset()
+		p.row(&b, row)
+		out[y] = b.String()
+	}
+	return out
+}
+
 // Frame is the screen's cells as one write: each row from its first
 // column, its runs in their SGR.
-func (p Palette) Frame(rows [][]surftui.Cell) string {
+func (p Palette) Frame(rows [][]Cell) string {
 	var b strings.Builder
 	for y, row := range rows {
 		fmt.Fprintf(&b, "\x1b[%d;1H\x1b[0m\x1b[K", y+1)
-		prev := ""
-		for _, c := range row {
-			if c.Text == "" {
-				continue // the second half of a wide cluster
-			}
-			s := p.style(c)
-			if s != prev {
-				b.WriteString("\x1b[0")
-				if s != "" {
-					b.WriteByte(';')
-					b.WriteString(s)
-				}
-				b.WriteByte('m')
-				prev = s
-			}
-			b.WriteString(c.Text)
-		}
-		b.WriteString("\x1b[0m")
+		p.row(&b, row)
 	}
 	return b.String()
 }
 
+// row writes row's runs, each in its SGR, and a reset.
+func (p Palette) row(b *strings.Builder, row []Cell) {
+	prev := ""
+	for _, c := range row {
+		if c.Text == "" {
+			continue // the second half of a wide cluster
+		}
+		s := p.style(c)
+		if s != prev {
+			b.WriteString("\x1b[0")
+			if s != "" {
+				b.WriteByte(';')
+				b.WriteString(s)
+			}
+			b.WriteByte('m')
+			prev = s
+		}
+		b.WriteString(c.Text)
+	}
+	b.WriteString("\x1b[0m")
+}
+
 // style is a cell's SGR parameters, without the leading reset.
-func (p Palette) style(c surftui.Cell) string {
+func (p Palette) style(c Cell) string {
 	var parts []string
 	a := c.Attr
-	if a&surftui.Bold != 0 {
+	if a&Bold != 0 {
 		parts = append(parts, "1")
 	}
-	if a&surftui.Dim != 0 || (p.NoColor && strings.HasPrefix(string(c.Fg), "muted-foreground")) {
+	if a&Dim != 0 || (p.NoColor && strings.HasPrefix(string(c.Fg), "muted-foreground")) {
 		parts = append(parts, "2")
 	}
-	if a&surftui.Italic != 0 {
+	if a&Italic != 0 {
 		parts = append(parts, "3")
 	}
-	if a&surftui.Underline != 0 {
+	if a&Underline != 0 {
 		parts = append(parts, "4")
 	}
-	if a&surftui.Strike != 0 {
+	if a&Strike != 0 {
 		parts = append(parts, "9")
 	}
 	if p.NoColor {
-		if a&surftui.Reverse != 0 {
+		if a&Reverse != 0 {
 			parts = append(parts, "7")
 		}
 		return strings.Join(parts, ";")
@@ -263,7 +281,7 @@ func (p Palette) style(c surftui.Cell) string {
 		// lifted, to keep 4.5:1 there as it has on the page.
 		fg = tone(mix(p.Fg, p.Bg, 0.72))
 	}
-	if a&surftui.Reverse != 0 {
+	if a&Reverse != 0 {
 		// The keyboard's element: the accent behind its text, as a hotty
 		// host's focus ring stands out, rather than a bare inversion.
 		bg = idx(p.accent())

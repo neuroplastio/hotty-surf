@@ -191,7 +191,7 @@ func inCells(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-ch
 		return err
 	}
 	defer t.Send(ansi.ResetModeBracketedPaste, ansi.ResetModeMouseExtSgr, ansi.ResetModeMouseButtonEvent)
-	// The terminal's colours, to paint the cells in (termpaint): asked
+	// The terminal's colours, to paint the cells in (surftui.Palette): asked
 	// now, and again whenever its scheme turns dark or light (mode 2031).
 	askColours := func() error { return t.Send(ansi.RequestForegroundColor, ansi.RequestBackgroundColor) }
 	if err := t.Send("\x1b[?2031h"); err != nil {

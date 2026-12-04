@@ -12,7 +12,6 @@ import (
 
 	"neuroplast.io/hotty-surf/internal/core/input"
 	"neuroplast.io/hotty-surf/internal/core/rt"
-	"neuroplast.io/hotty-surf/internal/core/termpaint"
 	"neuroplast.io/hotty-surf/internal/dev/wire"
 	"neuroplast.io/hotty-surf/surftui"
 )
@@ -36,7 +35,7 @@ type cellsView struct {
 	mouse        *surftui.Screen
 	mouseButtons map[int]bool
 	// pal is the terminal's colours, as far as it has said them.
-	pal termpaint.Palette
+	pal surftui.Palette
 }
 
 func newCellsView(h *host, cols, rows int) *cellsView {
@@ -190,7 +189,7 @@ func (c *cellsView) mouseRow(row int) int {
 }
 
 // frame is both Screens' cells as one write, in the terminal's colours
-// (termpaint): the app's, the report's over its bottom rows, then the
+// (surftui.Palette): the app's, the report's over its bottom rows, then the
 // caret where a field has it.
 func (c *cellsView) frame() string {
 	var b strings.Builder

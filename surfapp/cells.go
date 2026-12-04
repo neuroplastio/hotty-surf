@@ -11,7 +11,6 @@ import (
 	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-surf"
 	"neuroplast.io/hotty-surf/internal/core/rt"
-	"neuroplast.io/hotty-surf/internal/core/termpaint"
 	"neuroplast.io/hotty-surf/surftui"
 )
 
@@ -23,7 +22,7 @@ type cellsHost struct {
 	// stale is a delta the Screen refused: it gets the document again.
 	stale bool
 	// pal is the terminal's colours, as far as it has said them.
-	pal termpaint.Palette
+	pal surftui.Palette
 }
 
 // Write is the surface's writer. The Screen's refusal is a host's error
@@ -76,7 +75,7 @@ func (c *cellsHost) key(k string) (quit bool, err error) {
 }
 
 // frame is the Screen's cells as one write, in the terminal's colours
-// (termpaint), then the caret where a field has it.
+// (surftui.Palette), then the caret where a field has it.
 func (c *cellsHost) frame() string {
 	var b strings.Builder
 	b.WriteString(ansi.HideCursor)

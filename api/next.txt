@@ -241,12 +241,20 @@ pkg neuroplast.io/hotty-surf/surftui, method (*Screen) Selection() string
 pkg neuroplast.io/hotty-surf/surftui, method (*Screen) Wheel(int, int, int) bool
 pkg neuroplast.io/hotty-surf/surftui, method (*Screen) WheelX(int, int, int) bool
 pkg neuroplast.io/hotty-surf/surftui, method (*Screen) Write([]byte) (int, error)
+pkg neuroplast.io/hotty-surf/surftui, method (Palette) Dark() bool
+pkg neuroplast.io/hotty-surf/surftui, method (Palette) Frame([][]Cell) string
+pkg neuroplast.io/hotty-surf/surftui, method (Palette) Known() bool
+pkg neuroplast.io/hotty-surf/surftui, method (Palette) Rows([][]Cell) []string
 pkg neuroplast.io/hotty-surf/surftui, type Attr uint8
 pkg neuroplast.io/hotty-surf/surftui, type Cell struct
 pkg neuroplast.io/hotty-surf/surftui, type Cell struct, Attr Attr
 pkg neuroplast.io/hotty-surf/surftui, type Cell struct, Bg Role
 pkg neuroplast.io/hotty-surf/surftui, type Cell struct, Fg Role
 pkg neuroplast.io/hotty-surf/surftui, type Cell struct, Text string
+pkg neuroplast.io/hotty-surf/surftui, type Palette struct
+pkg neuroplast.io/hotty-surf/surftui, type Palette struct, Bg color.Color
+pkg neuroplast.io/hotty-surf/surftui, type Palette struct, Fg color.Color
+pkg neuroplast.io/hotty-surf/surftui, type Palette struct, NoColor bool
 pkg neuroplast.io/hotty-surf/surftui, type Role string
 pkg neuroplast.io/hotty-surf/surftui, type Screen struct
 pkg neuroplast.io/hotty-surf/surfui, const ActCancel Action = "cancel"
