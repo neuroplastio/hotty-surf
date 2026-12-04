@@ -4,15 +4,19 @@
 
 // Package canvas is hotty-surf's self-contained Canvas component: a view
 
-// that pans and zooms over the app's own drawing, an SVG the app writes as
+// that pans and zooms over the app's own world, the elements the app
 
-// its children, with the wheel, a touchpad, fingers and the mouse's
+// writes as its children at their places in it, with the wheel, a
 
-// buttons taken as a whiteboard or a map takes them (SPEC §9.1, §9.8,
+// touchpad, fingers and the mouse's buttons taken as a whiteboard or a
 
-// §9.9). The app's tool (a pen, an eraser) hears its drags in the
+// map takes them (SPEC §9.1, §9.8, §9.9). The app's tool (a pen, an
 
-// drawing's units.
+// eraser) hears its drags in the world's units. Under a host that moves
+
+// what is dragged (SPEC §9.11) the host pans, coasts and zooms the view
+
+// itself, and the canvas commits where it went.
 
 package canvas
 
@@ -26,6 +30,7 @@ import (
 	_ "embed"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"neuroplast.io/hotty-go"
@@ -33,19 +38,25 @@ import (
 	"neuroplast.io/hotty-surf"
 	"neuroplast.io/hotty-surf/internal/core/rt"
 	"neuroplast.io/hotty-surf/surfui"
+	"neuroplast.io/hotty-surf/surfui/internal/host"
 	"neuroplast.io/hotty-surf/surfui/util"
 )
 
 //go:embed canvas.css
 var css string
 
-// Register registers canvas's CSS with r.
-func Register(r *surfui.Registry) { r.CSS("canvas", css) }
+// Register registers canvas's CSS with r, and makes the properties a host
+// writes on what it moves (--hotty-translate-x and the rest) not inherit
+// in the document: the canvas's world pulls them from the canvas.
+func Register(r *surfui.Registry) {
+	host.Register(r)
+	r.CSS("canvas", css)
+}
 
-// CSS is the canvas's own stylesheet, its rules alone, without the kit's:
-// for an app with its own CSS and no Basecoat sheet, which adds it to its
-// own (surf.New's css).
-func CSS() string { return css }
+// CSS is the canvas's own stylesheet, its rules alone, without the kit's,
+// with the host's properties registered: for an app with its own CSS and
+// no Basecoat sheet, which adds it to its own (surf.New's css).
+func CSS() string { return host.CSS() + css }
 
 // Props configures a Canvas. Its zero value takes the defaults each field
 // names.
@@ -60,8 +71,45 @@ type Props struct {
 	Sensitivity float64
 	// MinZoom and MaxZoom bound the zoom; 0 is 0.1 and 8. Equal bounds fix
 	// the zoom (1 and 1: no zoom); a MaxZoom below MinZoom is the larger
-	// of 8 and MinZoom.
+	// of 8 and MinZoom. A host that moves the view keeps it within them
+	// too (data-zoom).
 	MinZoom, MaxZoom float64
+	// Bounce has a host that moves the view show a pinch past a bound with
+	// resistance, and ease it back to the bound at the release, where it
+	// otherwise stops at the bound (data-zoom's bounce).
+	Bounce bool
+	// Snaps are the zooms a pinch settles on at its release, on a host
+	// that moves the view (data-zoom's snap); none lets it rest where it
+	// was let go.
+	Snaps []float64
+	// OnCamera hears the camera after each event that moved it: a pan, a
+	// coast, a pinch, the wheel, a key. A toolbar's zoom label follows it.
+	OnCamera func(Camera)
+	// TileSize is a level-0 tile's side, in the world's units: the canvas
+	// cuts the world it sends into tiles, at the level whose tiles are
+	// between a half and one TileSize wide on screen, and never above
+	// level 0. 0 is 400.
+	TileSize float64
+	// Overscan is how far past the canvas, in canvases, the tiles sent
+	// reach (Region), and the sentinels at their edge (data-view-margin)
+	// say when the view comes near it. 0 is 1; a negative one is none.
+	Overscan float64
+	// Underlay is how many levels coarser than the view's an underlay of
+	// tiles is drawn at, under the view's, over the overscan and two
+	// canvases more: what shows where a fast zoom outruns them. 0 is 1; a
+	// negative one is none.
+	Underlay int
+	// Ahead is how many tiles past a sentinel the host reached are sent
+	// with it, along the way from the view to it. 0 is 1; a negative one
+	// is none.
+	Ahead int
+	// Draw draws a tile of the world, in a box its size, under the app's
+	// children: a map's or a grid's background. nil draws no tiles.
+	Draw func(Tile) templ.Component
+	// Ink is the stroke a host that moves what is dragged draws under the
+	// tool while it draws, before the app's answer (data-ink): a width and
+	// a colour, as --hotty-ink takes them ("3px red"). "" draws none.
+	Ink string
 	// Hand makes the mouse's left button and one finger pan, a hand tool,
 	// where they are otherwise the app's tool. A pen is the tool either
 	// way, and the middle button always pans.
@@ -108,8 +156,8 @@ type Props struct {
 	OnAuxClick func(surf.AuxEvent)
 }
 
-// A Drag is a drag of the app's tool, in the drawing's units: a point of
-// the drawing is drawn at Camera's X + x·Zoom, Y + y·Zoom in the canvas.
+// A Drag is a drag of the app's tool, in the world's units: a point of
+// the world is drawn at Camera's X + x·Zoom, Y + y·Zoom in the canvas.
 // Each pointer is a drag of its own, so two fingers draw two strokes.
 type Drag struct {
 	// Start is true for its first call and End for its last; both are
@@ -177,7 +225,7 @@ type Point struct {
 	Pressure float64
 }
 
-// Camera is where the view is: the drawing's origin is at X, Y in the
+// Camera is where the view is: the world's origin is at X, Y in the
 // canvas, in CSS pixels, and drawn Zoom times its size.
 type Camera struct {
 	X, Y, Zoom float64
@@ -201,6 +249,33 @@ type State struct {
 	// zoom's bounds, as the last render had them; 0 before the first.
 	w, h       float64
 	zmin, zmax float64
+	// from is the camera at the start of a pan or a pinch the host moves;
+	// coast is when a coast it carries on with is over.
+	from  Camera
+	coast time.Time
+	tiles tiles
+	cut   tiling
+	host  bool
+}
+
+// OnHost says the host moves the view, and what the app's children of
+// the world drag, as the last render found it (SPEC §9.11): a child that
+// takes its own drag then has data-release and commits where it was let
+// go, and otherwise follows its drag's moves.
+func (st *State) OnHost() bool { return st.host }
+
+// Size is the canvas's size in CSS pixels, as the host last laid it out;
+// 0 before it said.
+func (st *State) Size() (w, h float64) { return st.w, st.h }
+
+// Region is the part of the world the canvas has sent for, the view and
+// its overscan, and the level of its tiles, for an app to cull its
+// children by and draw them coarser at a level above 0: a level-l tile is
+// TileSize·2^l wide. The sentinels at its edge render the canvas again
+// when the view comes near them, the host's moves included. It is empty
+// before the canvas knows its size.
+func (st *State) Region() (r Rect, level int) {
+	return st.tiles.region(st.cut), st.tiles.level
 }
 
 // Camera is the view as it is now.
@@ -286,6 +361,13 @@ const (
 	defaultMinZoom     = 0.1
 	defaultMaxZoom     = 8.0
 	defaultDiscardCut  = 400 * time.Millisecond
+	defaultTileSize    = 400.0
+	defaultOverscan    = 1.0
+	defaultUnderlay    = 1
+	defaultAhead       = 1
+	// coastRate is data-release="coast"'s: the speed it keeps each
+	// millisecond (SPEC §9.11).
+	coastRate = 0.998
 	// notchZoom is a wheel's notch's zoom per pixel: 100px, a notch, is
 	// about 15%. pinchZoom is a touchpad's pinch's, as Ctrl and the wheel.
 	notchZoom = 0.0015
@@ -321,6 +403,8 @@ type view struct {
 	// the host has said where it is.
 	w, h float64
 	n    [2]int
+	// fb says the host moves the view itself (rt.Frame.Feedback).
+	fb bool
 }
 
 func newView(st *State, p Props) *view {
@@ -338,6 +422,45 @@ func newView(st *State, p Props) *view {
 	}
 	st.zmin, st.zmax = p.MinZoom, p.MaxZoom
 	return &view{st: st, p: p}
+}
+
+// orDefault is v, d where v is 0, and none where it is below 0.
+func orDefault[T int | float64](v, d T) T {
+	switch {
+	case v == 0:
+		return d
+	case v < 0:
+		return 0
+	}
+	return v
+}
+
+// tiling is how the canvas cuts the world it sends.
+func (v *view) tiling() tiling {
+	size := v.p.TileSize
+	if !(size > 0) || math.IsInf(size, 0) {
+		size = defaultTileSize
+	}
+	over := orDefault(v.p.Overscan, defaultOverscan)
+	if !finite(over) {
+		over = defaultOverscan
+	}
+	return tiling{w: v.w, h: v.h, size: size, over: over, under: orDefault(v.p.Underlay, defaultUnderlay), ahead: orDefault(v.p.Ahead, defaultAhead)}
+}
+
+// track sends the tiles for the camera: kept along a coast the host
+// carries on with, trimmed to the camera once the view rests.
+func (v *view) track() {
+	g := v.tiling()
+	v.st.cut = g
+	c := v.st.Camera()
+	switch {
+	case v.w <= 0:
+	case time.Now().Before(v.st.coast) || len(v.st.grips) > 0 || v.st.pinch != nil:
+		v.st.tiles.move(g, c)
+	default:
+		v.st.tiles.rest(g, c)
+	}
 }
 
 // init sizes the canvas from the area the host last reported and the
@@ -363,14 +486,25 @@ func (v *view) init(ctx context.Context) {
 	v.n = [2]int{max(1, int(math.Round(v.w))), max(1, int(math.Round(v.h)))}
 }
 
-func (v *view) attrs(ctx context.Context) templ.Attributes {
-	hs := []surf.Handler{
-		surf.Key(v.key, canvasKeys...),
-		surf.Drag(v.drag),
-		surf.Gesture(v.gesture),
-		surf.Wheel(v.wheel),
-		surf.View(func(bool) {}),
-		surf.AuxClick(v.aux),
+// watch runs fn, a handler, and tells OnCamera where the camera went if
+// it moved.
+func (v *view) watch(fn func()) {
+	was := v.st.Camera()
+	fn()
+	if now := v.st.Camera(); now != was && v.p.OnCamera != nil {
+		v.p.OnCamera(now)
+	}
+}
+
+// toolHandlers are the tool's: its drags, with every move under Precise
+// and the right button under RightButton, and its taps.
+func (v *view) toolHandlers() []surf.Handler {
+	var hs []surf.Handler
+	if !v.fb || !v.p.Hand {
+		hs = append(hs, surf.Drag(func(d surf.DragEvent) { v.watch(func() { v.drag(d) }) }))
+		if v.p.Precise {
+			hs = append(hs, surf.Path())
+		}
 	}
 	if v.p.Taps {
 		hs = append(hs, surf.ClickAt(v.click))
@@ -378,15 +512,54 @@ func (v *view) attrs(ctx context.Context) templ.Attributes {
 	if v.p.RightButton {
 		hs = append(hs, surf.RightButton())
 	}
-	if v.p.Precise {
-		hs = append(hs, surf.Path())
-	}
+	return hs
+}
+
+// padHandlers are the rest, the canvas's own however the view moves: the
+// other buttons' clicks, the hover and the context menu. They are the
+// canvas's over the app's children too, unless a child takes them.
+func (v *view) padHandlers() []surf.Handler {
+	hs := []surf.Handler{surf.AuxClick(v.aux)}
 	if v.p.OnHover != nil {
 		hs = append(hs, surf.Move(v.hover))
 	}
 	if v.p.OnContextMenu != nil {
 		hs = append(hs, surf.ContextMenu(v.menu))
 	}
+	return hs
+}
+
+// attrs are the canvas's own: the keys, the gestures, the wheel and its
+// area, and without a host that moves the view the tool's too. With one,
+// a drag the tool layer doesn't take pans on the host: the left button
+// and a finger with Hand, the middle button (the nearest element with
+// aux, SPEC §9), and over the app's children what they don't take.
+func (v *view) attrs(ctx context.Context) templ.Attributes {
+	hs := []surf.Handler{
+		surf.Key(func(k string) bool {
+			var took bool
+			v.watch(func() { took = v.key(k) })
+			return took
+		}, canvasKeys...),
+	}
+	if v.fb {
+		hs = append(hs,
+			surf.Drag(func(d surf.DragEvent) { v.watch(func() { v.pan(d) }) }),
+			surf.Gesture(func(g surf.GestureEvent) { v.watch(func() { v.pinched(g) }) }),
+			surf.Wheel(func(w surf.WheelEvent) { v.watch(func() { v.wheeled(w) }) }),
+			surf.View(func(bool) {}),
+		)
+	} else {
+		tool := v.toolHandlers()
+		hs = append(hs,
+			tool[0],
+			surf.Gesture(func(g surf.GestureEvent) { v.watch(func() { v.gesture(g) }) }),
+			surf.Wheel(func(w surf.WheelEvent) { v.watch(func() { v.wheel(w) }) }),
+			surf.View(func(bool) {}),
+		)
+		hs = append(hs, tool[1:]...)
+	}
+	hs = append(hs, v.padHandlers()...)
 	a := util.KitOn(ctx, v.p.ID, hs...)
 	if f := rt.From(ctx); f != nil {
 		if h := f.Get(v.p.ID); h != nil {
@@ -397,7 +570,46 @@ func (v *view) attrs(ctx context.Context) templ.Attributes {
 	if v.n[0] > 0 {
 		a["data-steps"] = strconv.Itoa(v.n[0]) + " " + strconv.Itoa(v.n[1])
 	}
+	if v.fb {
+		a["data-release"] = "coast"
+		a["data-wheel"] = "move"
+		a["data-zoom"] = v.zoomBounds()
+		a["style"] = "--canvas-zoom:" + num(v.st.Camera().Zoom, 6)
+	}
 	return a
+}
+
+// toolAttrs are the tool layer's, under a host that moves the view: it
+// lies over the canvas under the world, and takes the tool's drags (none
+// with Hand, which pans), with the host's ink under the pointer.
+func (v *view) toolAttrs(ctx context.Context) templ.Attributes {
+	a := util.KitOn(ctx, v.p.ID+"-tool", v.toolHandlers()...)
+	if v.n[0] > 0 {
+		a["data-steps"] = strconv.Itoa(v.n[0]) + " " + strconv.Itoa(v.n[1])
+	}
+	if v.p.Ink != "" && !v.p.Hand {
+		a["data-ink"] = true
+		a["style"] = "--hotty-ink:" + v.p.Ink
+	}
+	return a
+}
+
+// zoomBounds is the canvas's data-zoom: its zoom's bounds and snaps.
+func (v *view) zoomBounds() string {
+	z := "--canvas-zoom minimum-scale=" + num(v.p.MinZoom, 6) + " maximum-scale=" + num(v.p.MaxZoom, 6)
+	if v.p.Bounce {
+		z += " bounce"
+	}
+	var ns []string
+	for _, n := range v.p.Snaps {
+		if n > 0 && finite(n) {
+			ns = append(ns, num(n, 6))
+		}
+	}
+	if len(ns) > 0 {
+		z += " snap(" + strings.Join(ns, ", ") + ")"
+	}
+	return z
 }
 
 // sized takes the canvas's area from a view event.
@@ -667,32 +879,138 @@ func (v *view) aux(a surf.AuxEvent) {
 	}
 }
 
-// size is the svg's width or height: the canvas's in pixels once the host
-// has said where it is, which an SVG engine resolves as a browser does
-// where a percentage of its box may not be.
-func (v *view) size(px float64) string {
-	if px <= 0 {
-		return "100%"
-	}
-	return num(px, 1)
-}
-
 // zoom is the camera's zoom as a percentage: what cells, which draw no
 // SVG, show of the canvas.
 func (v *view) zoom() string {
 	return strconv.Itoa(int(math.Round(v.st.Camera().Zoom*100))) + "%"
 }
 
-// transform is the camera as an SVG transform.
-func (v *view) transform() string {
-	c := v.st.Camera()
-	return "translate(" + num(c.X, 1) + " " + num(c.Y, 1) + ") scale(" + num(c.Zoom, 4) + ")"
-}
-
 func num(x float64, places int) string {
 	p := math.Pow(10, float64(places))
 	return strconv.FormatFloat(math.Round(x*p)/p, 'f', -1, 64)
 }
+
+// pan commits a pan the host moved, a drag of the canvas itself: at the
+// End, where data-release="coast" carries it on to rest, which the
+// canvas sends the tiles along the way to; at a CoastCancel, where the
+// coast stopped.
+func (v *view) pan(d surf.DragEvent) {
+	switch {
+	case d.Start:
+		v.st.from = v.st.Camera()
+	case d.CoastCancel:
+		if t := d.Translation; t != nil && finite(t.X, t.Y) {
+			v.st.cam = moved(v.st.from, t.X, t.Y)
+			v.st.coast = time.Time{}
+		}
+	case d.End:
+		t := d.Translation
+		if t == nil || !finite(t.X, t.Y) {
+			return
+		}
+		x, y := t.X, t.Y
+		if u := d.Velocity; !d.Cut && u != nil && finite(u.X, u.Y) {
+			k := -1 / math.Log(coastRate)
+			x, y = x+u.X*k, y+u.Y*k
+			if dur := coastFor(*u); dur > 0 {
+				v.st.coast = time.Now().Add(dur)
+				const steps = 8
+				way := make([]Camera, 0, steps)
+				for i := 1; i <= steps; i++ {
+					f := float64(i) / steps
+					way = append(way, moved(v.st.from, t.X+(x-t.X)*f, t.Y+(y-t.Y)*f))
+				}
+				v.st.tiles.move(v.tiling(), way...)
+			}
+		}
+		v.st.cam = moved(v.st.from, x, y)
+	}
+}
+
+// coastFor is how long a coast let go at u lasts: until what is left of
+// it is under half a pixel on both axes (SPEC §9.11).
+func coastFor(u hotty.Vec2) time.Duration {
+	sp := math.Max(math.Abs(u.X), math.Abs(u.Y))
+	lr := -math.Log(coastRate)
+	if !(sp/lr > 0.5) {
+		return 0
+	}
+	return time.Duration(math.Log(0.5*lr/sp) / math.Log(coastRate) * float64(time.Millisecond))
+}
+
+func moved(c Camera, dx, dy float64) Camera {
+	c.X, c.Y = c.X+dx, c.Y+dy
+	return c
+}
+
+// pinched commits a pinch the host moved, at its End: the scale the
+// fingers made, or the snap the host settled on, within the bounds,
+// about where the fingers' centre ended, as the host showed it.
+func (v *view) pinched(g surf.GestureEvent) {
+	switch {
+	case g.Start:
+		v.st.from, v.st.pinch = v.st.Camera(), &pinch{}
+	case g.End:
+		v.st.pinch = nil
+		from := v.st.from
+		k := g.Scale
+		if !(k > 0) || math.IsInf(k, 0) {
+			k = 1
+		}
+		z := v.st.clampZoom(from.Zoom * k)
+		if n, err := strconv.ParseFloat(g.To, 64); g.To != "" && err == nil && n > 0 && finite(n) {
+			z = v.st.clampZoom(n)
+		}
+		k = z / from.Zoom
+		var o, t hotty.Vec2
+		switch {
+		case g.Origin != nil && finite(g.Origin.X, g.Origin.Y):
+			o = *g.Origin
+		case v.n[0] > 0 && g.HasX && g.HasY:
+			s := v.at(g.X, g.Y)
+			o = hotty.Vec2{X: s[0], Y: s[1]}
+		}
+		if g.Translation != nil && finite(g.Translation.X, g.Translation.Y) {
+			t = *g.Translation
+		}
+		cx, cy := o.X+t.X, o.Y+t.Y
+		v.st.cam = Camera{X: cx + k*(from.X-o.X), Y: cy + k*(from.Y-o.Y), Zoom: z}
+	}
+}
+
+// wheeled commits each round of wheels the host moved the view by, as it
+// moved it: a scroll pans it the other way, and Ctrl with the wheel zooms
+// it about the pointer, within the bounds.
+func (v *view) wheeled(w surf.WheelEvent) {
+	if w.End || !finite(w.DX, w.DY) {
+		return
+	}
+	c := v.st.Camera()
+	if w.Mods&hotty.ModCtrl == 0 {
+		v.st.cam = moved(c, -w.DX, -w.DY)
+		return
+	}
+	f := math.Exp(-w.DY / 500)
+	if w.Precise {
+		f = math.Exp(-w.DY / 100)
+	}
+	o := hotty.Vec2{X: v.w / 2, Y: v.h / 2}
+	if w.Offset != nil && finite(w.Offset.X, w.Offset.Y) {
+		o = *w.Offset
+	}
+	z := v.st.clampZoom(c.Zoom * f)
+	f = z / c.Zoom
+	v.st.cam = Camera{X: o.X + f*(c.X-o.X), Y: o.Y + f*(c.Y-o.Y), Zoom: z}
+}
+
+// worldStyle places the world by the camera; the stylesheet moves it by
+// the host's properties too.
+func (v *view) worldStyle() templ.SafeCSS {
+	c := v.st.Camera()
+	return templ.SafeCSS("--canvas-x:" + num(c.X, 2) + ";--canvas-y:" + num(c.Y, 2) + ";--canvas-s:" + num(c.Zoom, 6))
+}
+
+func (v *view) reached(t Tile) func(bool) { return v.st.tiles.reached(v.st.cut, t) }
 
 func canvasMarkup(v *view) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -713,6 +1031,9 @@ func canvasMarkup(v *view) templ.Component {
 		templ_7745c5c3_Var1 := templ.GetChildren(ctx)
 		ctx = templ.ClearChildren(ctx)
 		v.init(ctx)
+		v.fb = host.Feedback(ctx)
+		v.st.host = v.fb
+		v.track()
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -777,7 +1098,7 @@ func canvasMarkup(v *view) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs("canvas " + v.zoom())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 695, Col: 31}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1014, Col: 31}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
@@ -788,46 +1109,152 @@ func canvasMarkup(v *view) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<svg width=\"")
+		if v.fb {
+			{
+				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+				templ_7745c5c3_Buffer := templ.GetBuffer()
+				var templ_7745c5c3_ElementScripts []templ.ComponentScript
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<div class=\"canvas-tool\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "div", v.toolAttrs(ctx))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "></div>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<div class=\"canvas-world\" style=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var5 string
-		templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.size(v.w)).Resolve(ctx)
+		templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.worldStyle())
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 697, Col: 26}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1019, Col: 50}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "\" height=\"")
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		var templ_7745c5c3_Var6 string
-		templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.size(v.h)).Resolve(ctx)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 697, Col: 49}
-		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\"><div class=\"canvas-tiles\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\"><g transform=\"")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
+		if v.p.Draw != nil {
+			for _, t := range v.st.tiles.drawn(v.st.cut, v.st.tiles.list()) {
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<div id=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var6 string
+				templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(tileID(v.p.ID, t)).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1023, Col: 33}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "\" class=\"canvas-tile\" style=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var7 string
+				templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.st.cut.box(t))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1023, Col: 79}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\">")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = v.p.Draw(t).Render(ctx, templ_7745c5c3_Buffer)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "</div>")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+			}
 		}
-		var templ_7745c5c3_Var7 string
-		templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.transform()).Resolve(ctx)
-		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 698, Col: 31}
+		for _, t := range v.st.tiles.drawn(v.st.cut, v.st.tiles.sentinels()) {
+			{
+				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
+				templ_7745c5c3_Buffer := templ.GetBuffer()
+				var templ_7745c5c3_ElementScripts []templ.ComponentScript
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<i")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "i", surf.On(ctx, sentinelID(v.p.ID, t), surf.View(v.reached(t))))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, " data-view-margin=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var8 string
+				templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.st.cut.margin()).Resolve(ctx)
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1031, Col: 42}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\" class=\"canvas-sentinel\" style=\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				var templ_7745c5c3_Var9 string
+				templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.st.cut.box(t))
+				if templ_7745c5c3_Err != nil {
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1033, Col: 29}
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "\"")
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ_7745c5c3_Err = templ.RenderScriptItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_ElementScripts...)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteTo(templ_7745c5c3_ElementWriter)
+				if templ_7745c5c3_Err != nil {
+					return templ_7745c5c3_Err
+				}
+				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "></i>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
 		}
-		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -835,7 +1262,7 @@ func canvasMarkup(v *view) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</g></svg></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

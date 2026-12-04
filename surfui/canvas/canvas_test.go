@@ -35,7 +35,20 @@ type board struct {
 
 func start(t *testing.T, p canvas.Props, version string) *board {
 	t.Helper()
-	b := &board{t: t, h: hottytest.New(t, hottytest.Size(80, 24)), p: p}
+	return startWith(t, p, func(c *hotty.Caps) { c.V = version })
+}
+
+func startWith(t *testing.T, p canvas.Props, caps func(*hotty.Caps)) *board {
+	t.Helper()
+	return startKids(t, p, caps, nil)
+}
+
+// startKids starts a canvas with kids as its world's children.
+func startKids(t *testing.T, p canvas.Props, caps func(*hotty.Caps), kids templ.Component) *board {
+	t.Helper()
+	c := hottytest.DefaultCaps()
+	caps(&c)
+	b := &board{t: t, h: hottytest.New(t, hottytest.Size(80, 24), hottytest.Caps(c)), p: p}
 	b.p.ID = "pad"
 	b.p.OnDrag = func(d canvas.Drag) {
 		b.mods = append(b.mods, d.Mods)
@@ -43,14 +56,15 @@ func start(t *testing.T, p canvas.Props, version string) *board {
 			d.Finger, d.Pointer, d.Button, d.Start, d.End, d.Discard, num(d.X), num(d.Y)))
 	}
 	view := templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		if kids != nil {
+			ctx = templ.WithChildren(ctx, kids)
+		}
 		return canvas.View(&b.st, b.p).Render(ctx, w)
 	})
 	b.s = surf.New("t", view, "")
 	b.s.OnFault(func(f string) { t.Error(f) })
-	caps := hottytest.DefaultCaps()
-	caps.V = version
-	b.s.Attach(b.h, caps)
-	b.send(hotty.Encode(hotty.Control{{K: "a", V: "q"}, {K: "n", V: "1"}, {K: "v", V: version}}, nil))
+	b.s.Attach(b.h, c)
+	b.send(hotty.Encode(hotty.Control{{K: "a", V: "q"}, {K: "n", V: "1"}, {K: "v", V: c.V}}, nil))
 	doc, err := b.s.Document()
 	if err != nil {
 		t.Fatal(err)
@@ -148,16 +162,10 @@ func TestCanvasSteps(t *testing.T) {
 	if steps := b.attr("data-steps"); steps != "720 432" {
 		t.Fatalf("data-steps %q, want 720 432", steps)
 	}
-	if html := b.h.Surface("t").HTML(); !strings.Contains(html, `width="720" height="432"`) {
-		t.Fatalf("the svg is not sized in pixels: %s", html)
-	}
 	b.h.Change(func(c *hotty.Caps) { c.CellCSS = hotty.Size{W: 10, H: 20} })
 	b.settle()
 	if steps := b.attr("data-steps"); steps != "800 480" {
 		t.Fatalf("data-steps %q after the cell grew, want 800 480", steps)
-	}
-	if html := b.h.Surface("t").HTML(); !strings.Contains(html, `width="800" height="480"`) {
-		t.Fatalf("the svg did not follow the cell: %s", html)
 	}
 }
 
@@ -322,13 +330,14 @@ func TestCanvasSetCameraZoomBy(t *testing.T) {
 	b.camera(360-360*2, 216-216*2, 2)
 }
 
-// CSS is the canvas's rules alone, which Register adds to a kit's
-// stylesheet.
+// CSS is the canvas's rules and the host's properties' registration,
+// which Register adds to a kit's stylesheet.
 func TestCanvasCSS(t *testing.T) {
 	css := canvas.CSS()
 	kit := surfui.NewRegistry().Register(canvas.Register).Stylesheet()
-	if !strings.Contains(css, "[data-hotty-canvas]") || len(css) >= len(kit) || !strings.Contains(kit, css) {
-		t.Fatalf("canvas.CSS is not the canvas's rules alone:\n%s", css)
+	i := strings.Index(css, "/* The app's world")
+	if i < 0 || !strings.Contains(css[:i], "@property --hotty-translate-x") || len(css) >= len(kit) || !strings.Contains(kit, css[:i]) || !strings.Contains(kit, css[i:]) {
+		t.Fatalf("canvas.CSS is not the canvas's rules and the registration:\n%s", css)
 	}
 }
 

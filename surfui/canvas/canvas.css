@@ -1,5 +1,17 @@
-/* The app's drawing, panned and zoomed by the canvas: a finger draws or pans here, so the host pans nothing. */
-[data-hotty-canvas] { position:relative; display:block; width:100%; height:100%; overflow:hidden; touch-action:none; cursor:crosshair; }
-[data-hotty-canvas][data-hand] { cursor:grab; }
-[data-hotty-canvas]:focus { outline:none; }
-[data-hotty-canvas] > svg { position:absolute; left:0; top:0; display:block; pointer-events:none; }
+/* The app's world, panned and zoomed by the canvas: a finger draws or pans here, so the host scrolls nothing. */
+[data-hotty-canvas]{position:relative;display:block;width:100%;height:100%;overflow:hidden;touch-action:none;cursor:crosshair}
+[data-hotty-canvas][data-hand]{cursor:grab}
+[data-hotty-canvas]:focus{outline:none}
+/* Under a host that moves the view: the tool takes its drags on a layer
+   over the canvas, under the world, which lets a press through to it but
+   on an element of the app's that takes its own. */
+[data-hotty-canvas]>.canvas-tool{position:absolute;inset:0}
+[data-hotty-canvas][data-release]>.canvas-world{pointer-events:none}
+[data-hotty-canvas][data-release]>.canvas-world [data-on]{pointer-events:auto}
+/* The world, at the camera (--canvas-x/-y/-s) moved by the host's
+   properties, which it pulls from the canvas: O + t + k(x − O), k the
+   host's scale, which data-zoom keeps within the bounds. The tiles sit in
+   a static box under it, so a frame restyles the world alone. */
+.canvas-world{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;--hotty-translate-x:inherit;--hotty-translate-y:inherit;--hotty-scale:inherit;--hotty-origin-x:inherit;--hotty-origin-y:inherit;translate:calc((var(--hotty-origin-x,0) + var(--hotty-translate-x,0) + var(--hotty-scale,1) * (var(--canvas-x) - var(--hotty-origin-x,0))) * 1px) calc((var(--hotty-origin-y,0) + var(--hotty-translate-y,0) + var(--hotty-scale,1) * (var(--canvas-y) - var(--hotty-origin-y,0))) * 1px);scale:calc(var(--canvas-s) * var(--hotty-scale,1))}
+.canvas-tiles{position:absolute;left:0;top:0;pointer-events:none}
+.canvas-tile,.canvas-sentinel{position:absolute;box-sizing:border-box;overflow:hidden}

@@ -1,12 +1,14 @@
 // Package story provides the storybook showcase for ui/canvas: a scribble
-// pad.
+// pad, and a tiled map with a pin.
 package story
 
 import (
+	"context"
 	"math"
 	"strconv"
 	"strings"
 
+	"neuroplast.io/hotty-surf"
 	"neuroplast.io/hotty-surf/internal/book/story"
 	"neuroplast.io/hotty-surf/surfui"
 	"neuroplast.io/hotty-surf/surfui/button"
@@ -21,10 +23,15 @@ func Register(r *story.Registry) {
 		Consolidated: true,
 		View:         func() templ.Component { return scribble(&pad{}) },
 	})
+	r.Add(story.Story{
+		ID:   "canvas/map",
+		Doc:  "A map drawn in tiles, coarser as it zooms out, with a pin dragged on it where the host moves what is dragged; a drag pans, and a pinch settles on 1x, 2x or 4x",
+		View: func() templ.Component { return atlas(&chart{pin: [2]float64{200, 120}}) },
+	})
 }
 
 // pad is the scribble pad's drawing: its strokes, each finger's or the
-// mouse's in progress among them, in the drawing's units.
+// mouse's in progress among them, in the world's units.
 type pad struct {
 	view    canvas.State
 	hand    bool
@@ -33,31 +40,44 @@ type pad struct {
 	next    int
 }
 
+// A stroke is drawn in chunks, a path for each call's new points that
+// begins at the last point before them, so a call adds an element and
+// changes none: what the host is sent grows with the new points, not with
+// the stroke.
 type stroke struct {
-	id  string
-	pts []float64
+	id     string
+	pts    []float64
+	chunks []string
+	drawn  int // the points the chunks cover
 }
 
-// d is the stroke as an SVG path.
-func (s *stroke) d() string {
+// draw adds a chunk for the points no chunk covers yet.
+func (s *stroke) draw() {
+	n := len(s.pts) / 2
+	if n <= s.drawn {
+		return
+	}
+	from := max(0, s.drawn-1)
 	var b strings.Builder
-	for i := 0; i+1 < len(s.pts); i += 2 {
-		if i == 0 {
+	for i := from; i < n; i++ {
+		if i == from {
 			b.WriteString("M")
 		} else {
 			b.WriteString(" L")
 		}
-		b.WriteString(num(s.pts[i]) + " " + num(s.pts[i+1]))
+		b.WriteString(num(s.pts[2*i]) + " " + num(s.pts[2*i+1]))
 	}
-	if len(s.pts) == 2 {
+	if n-from == 1 {
 		b.WriteString(" l0 0")
 	}
-	return b.String()
+	s.chunks = append(s.chunks, b.String())
+	s.drawn = n
 }
 
 func num(x float64) string { return strconv.FormatFloat(math.Round(x*10)/10, 'f', -1, 64) }
 
-// tool draws: a stroke per drag, thrown away where a pinch cut it short.
+// tool draws: a stroke per drag, every point of it, thrown away where a
+// pinch cut it short.
 func (p *pad) tool(d canvas.Drag) {
 	if p.live == nil {
 		p.live = map[int]*stroke{}
@@ -72,7 +92,13 @@ func (p *pad) tool(d canvas.Drag) {
 	case s == nil:
 		return
 	}
-	s.pts = append(s.pts, d.X, d.Y)
+	for _, q := range d.Points {
+		s.pts = append(s.pts, q.X, q.Y)
+	}
+	if len(d.Points) == 0 {
+		s.pts = append(s.pts, d.X, d.Y)
+	}
+	s.draw()
 	if d.End {
 		delete(p.live, d.Finger)
 	}
@@ -86,8 +112,20 @@ func (p *pad) tool(d canvas.Drag) {
 	}
 }
 
-func (p *pad) zoom() string {
-	return strconv.Itoa(int(math.Round(p.view.Camera().Zoom*100))) + "%"
+func zoom(st *canvas.State) string {
+	return strconv.Itoa(int(math.Round(st.Camera().Zoom*100))) + "%"
+}
+
+templ zoomBar(st *canvas.State) {
+	@button.View(button.Props{ID: "out", Variant: surfui.Outline, Size: surfui.Small, OnClick: func() { st.ZoomBy(0.8) }}) {
+		-
+	}
+	@button.View(button.Props{ID: "home", Variant: surfui.Outline, Size: surfui.Small, OnClick: st.Home}) {
+		{ zoom(st) }
+	}
+	@button.View(button.Props{ID: "in", Variant: surfui.Outline, Size: surfui.Small, OnClick: func() { st.ZoomBy(1.25) }}) {
+		+
+	}
 }
 
 templ scribble(p *pad) {
@@ -100,23 +138,74 @@ templ scribble(p *pad) {
 					Pen
 				}
 			}
-			@button.View(button.Props{ID: "out", Variant: surfui.Outline, Size: surfui.Small, OnClick: func() { p.view.ZoomBy(0.8) }}) {
-				-
-			}
-			@button.View(button.Props{ID: "home", Variant: surfui.Outline, Size: surfui.Small, OnClick: p.view.Home}) {
-				{ p.zoom() }
-			}
-			@button.View(button.Props{ID: "in", Variant: surfui.Outline, Size: surfui.Small, OnClick: func() { p.view.ZoomBy(1.25) }}) {
-				+
-			}
+			@zoomBar(&p.view)
 		</div>
 		<div class="h-64 overflow-hidden">
-			@canvas.View(&p.view, canvas.Props{ID: "pad", Hand: p.hand, OnDrag: p.tool}) {
-				for _, s := range p.strokes {
-					<path id={ s.id } d={ s.d() } fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
-				}
+			@canvas.View(&p.view, canvas.Props{ID: "pad", Hand: p.hand, Precise: true, Ink: "2px var(--foreground)", OnDrag: p.tool}) {
+				<svg class="absolute overflow-visible" width="1" height="1">
+					for _, s := range p.strokes {
+						for i, c := range s.chunks {
+							<path id={ s.id + "-" + strconv.Itoa(i) } d={ c } fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+						}
+					}
+				</svg>
 			}
 		</div>
 		<p class="text-sm text-muted-foreground">strokes: { strconv.Itoa(len(p.strokes)) }</p>
+	</div>
+}
+
+// chart is the map: its view and the pin's place in the world.
+type chart struct {
+	view canvas.State
+	pin  [2]float64
+}
+
+// drop moves the pin where the host let it go, its translation on screen
+// taken back to the world's units.
+func (c *chart) drop(d surf.DragEvent) {
+	if d.End && d.Translation != nil {
+		z := c.view.Camera().Zoom
+		c.pin[0] += d.Translation.X / z
+		c.pin[1] += d.Translation.Y / z
+	}
+}
+
+// pinStyle places the pin, moved by the host while it is dragged: the
+// world is scaled, so the host's translation, on screen, is divided by
+// the zoom the world has (--canvas-s).
+func (c *chart) pinStyle() templ.SafeCSS {
+	return templ.SafeCSS("position:absolute;padding:0 8px;border-radius:4px;background:var(--primary);color:var(--primary-foreground);left:" + num(c.pin[0]) + "px;top:" + num(c.pin[1]) + "px;" +
+		"translate:calc(var(--hotty-translate-x,0) / var(--canvas-s) * 1px) calc(var(--hotty-translate-y,0) / var(--canvas-s) * 1px)")
+}
+
+// pinAttrs make the pin draggable where the host moves it; a host that
+// doesn't moves the map alone.
+func pinAttrs(ctx context.Context, c *chart) templ.Attributes {
+	if !c.view.OnHost() {
+		return templ.Attributes{}
+	}
+	a := surf.On(ctx, "pin", surf.Drag(c.drop))
+	a["data-release"] = "stay"
+	return a
+}
+
+templ tile(t canvas.Tile) {
+	<div style="width:100%;height:100%;box-sizing:border-box;border:1px dashed var(--border);color:var(--muted-foreground);font-size:12px;padding:4px">
+		{ strconv.Itoa(t.Level) }:{ strconv.Itoa(t.I) },{ strconv.Itoa(t.J) }
+	</div>
+}
+
+templ atlas(c *chart) {
+	<div class="flex flex-col gap-2 p-4">
+		<div class="flex gap-2 items-center">
+			@zoomBar(&c.view)
+		</div>
+		<div class="h-64 overflow-hidden">
+			@canvas.View(&c.view, canvas.Props{ID: "map", Hand: true, TileSize: 200, MaxZoom: 4, Snaps: []float64{1, 2, 4}, Draw: tile}) {
+				<div style={ c.pinStyle() } { pinAttrs(ctx, c)... }>Pin</div>
+			}
+		</div>
+		<p class="text-sm text-muted-foreground">pin at { num(c.pin[0]) }, { num(c.pin[1]) }</p>
 	</div>
 }

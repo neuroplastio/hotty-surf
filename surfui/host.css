@@ -1,9 +1,0 @@
-/* The host's properties, registered not to inherit: a frame that changes
-   them restyles the element they are set on and what pulls them. No
-   initial value, so var()'s fallbacks hold. */
-@property --hotty-translate-x{syntax:"*";inherits:false}
-@property --hotty-translate-y{syntax:"*";inherits:false}
-@property --hotty-scale{syntax:"*";inherits:false}
-@property --hotty-rotate{syntax:"*";inherits:false}
-@property --hotty-origin-x{syntax:"*";inherits:false}
-@property --hotty-origin-y{syntax:"*";inherits:false}
