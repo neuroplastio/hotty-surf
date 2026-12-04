@@ -1,0 +1,188 @@
+// Package ink is hotty-surf's self-contained Ink component: a surface drawn
+// on with a pen, a finger or the mouse, each stroke smoothed by the app's
+// side as it comes in.
+package ink
+
+import (
+	_ "embed"
+	"strconv"
+	"strings"
+
+	"neuroplast.io/hotty-go"
+
+	"neuroplast.io/hotty-surf"
+	"neuroplast.io/hotty-surf/surfui"
+	"neuroplast.io/hotty-surf/surfui/util"
+)
+
+//go:embed ink.css
+var css string
+
+// Register registers ink's CSS with r.
+func Register(r *surfui.Registry) { r.CSS("ink", css) }
+
+// CSS is ink's own stylesheet, for an app without the kit's.
+func CSS() string { return css }
+
+// Props configures an Ink surface.
+type Props struct {
+	// ID is the element's id; it is required.
+	ID    string
+	Class string
+	// Width and Height are its size in CSS pixels: a stroke's points are
+	// in them.
+	Width, Height int
+	// Feedback: FeedbackDeltas draws a stroke only as the app draws it, a
+	// round behind the pen; FeedbackRelease has the host draw it under the
+	// pen meanwhile (data-ink).
+	Feedback surfui.Feedback
+	// Ink is the host's provisional stroke, as --hotty-ink takes it: a
+	// width and a colour; "" is the element's colour at 2px.
+	Ink string
+	// OnStroke hears each stroke when it ends, its points in order.
+	OnStroke func(pts []hotty.Point)
+}
+
+// State is an Ink surface's own: its strokes.
+type State struct {
+	strokes []*stroke
+	live    map[int]*stroke // by finger
+	n       int
+}
+
+// A stroke is drawn in chunks, a path for each round's new points that
+// begins at the last point before them, so a round adds an element and
+// changes none: what the host is sent grows with the new points, not with
+// the stroke.
+type stroke struct {
+	n      int
+	pts    []hotty.Point
+	chunks []string
+	drawn  int // the points the chunks cover
+}
+
+// draw adds a chunk for the points no chunk covers yet.
+func (s *stroke) draw() {
+	if len(s.pts) <= s.drawn {
+		return
+	}
+	s.chunks = append(s.chunks, smooth(s.pts[max(0, s.drawn-1):]))
+	s.drawn = len(s.pts)
+}
+
+// View renders the surface and its strokes.
+func View(st *State, p Props) templ.Component {
+	if st.live == nil {
+		st.live = map[int]*stroke{}
+	}
+	return surface(st, p)
+}
+
+// Clear drops every stroke.
+func (st *State) Clear() { st.strokes, st.live = nil, map[int]*stroke{} }
+
+func (st *State) drag(p Props) func(surf.DragEvent) {
+	return func(d surf.DragEvent) {
+		s := st.live[d.Finger]
+		if d.Start {
+			st.n++
+			s = &stroke{n: st.n}
+			if d.HasX && d.HasY {
+				s.pts = append(s.pts, hotty.Point{X: d.X, Y: d.Y})
+			}
+			st.live[d.Finger] = s
+			st.strokes = append(st.strokes, s)
+		}
+		if s == nil {
+			return
+		}
+		s.pts = append(s.pts, d.Points...)
+		if len(d.Points) == 0 && !d.Start && d.HasX && d.HasY {
+			s.pts = append(s.pts, hotty.Point{X: d.X, Y: d.Y})
+		}
+		s.draw()
+		if d.End {
+			delete(st.live, d.Finger)
+			if p.OnStroke != nil && !d.Cut {
+				p.OnStroke(s.pts)
+			}
+		}
+	}
+}
+
+// smooth is the stroke through pts, rounded off twice by corner cutting,
+// which keeps its ends: chunks that share a point meet there.
+func smooth(pts []hotty.Point) string {
+	if len(pts) == 0 {
+		return ""
+	}
+	type pt struct{ x, y float64 }
+	q := make([]pt, len(pts))
+	for i, p := range pts {
+		q[i] = pt{float64(p.X), float64(p.Y)}
+	}
+	for range 2 {
+		if len(q) < 3 {
+			break
+		}
+		r := make([]pt, 0, 2*len(q))
+		r = append(r, q[0])
+		for j := 0; j+1 < len(q); j++ {
+			a, b := q[j], q[j+1]
+			r = append(r, pt{.75*a.x + .25*b.x, .75*a.y + .25*b.y}, pt{.25*a.x + .75*b.x, .25*a.y + .75*b.y})
+		}
+		q = append(r, q[len(q)-1])
+	}
+	var b strings.Builder
+	for i, p := range q {
+		if i == 0 {
+			b.WriteByte('M')
+		} else {
+			b.WriteByte('L')
+		}
+		b.WriteString(strconv.FormatFloat(p.x, 'f', 1, 64))
+		b.WriteByte(' ')
+		b.WriteString(strconv.FormatFloat(p.y, 'f', 1, 64))
+	}
+	if len(q) == 1 {
+		b.WriteString("l.1 0")
+	}
+	return b.String()
+}
+
+func style(p Props) templ.SafeCSS {
+	css := "width:" + strconv.Itoa(p.Width) + "px;height:" + strconv.Itoa(p.Height) + "px"
+	if p.Feedback != surfui.FeedbackDeltas && p.Ink != "" {
+		css += ";--hotty-ink:" + p.Ink
+	}
+	return templ.SafeCSS(css)
+}
+
+func steps(p Props) string { return strconv.Itoa(p.Width) + " " + strconv.Itoa(p.Height) }
+
+func box(p Props) string { return "0 0 " + steps(p) }
+
+func (st *State) id(p Props, s *stroke, k int) string {
+	return p.ID + "-s" + strconv.Itoa(s.n) + "-" + strconv.Itoa(k)
+}
+
+templ surface(st *State, p Props) {
+	<div
+		{ surf.On(ctx, p.ID, surf.Drag(st.drag(p)), surf.Path())... }
+		class={ util.JoinClass("ink", p.Class) }
+		data-steps={ steps(p) }
+		if p.Feedback != surfui.FeedbackDeltas {
+			data-ink
+		}
+		style={ style(p) }
+	>
+		<svg class="ink-strokes" viewBox={ box(p) } aria-hidden="true">
+			for _, s := range st.strokes {
+				for k, d := range s.chunks {
+					<path id={ st.id(p, s, k) } d={ d }></path>
+				}
+			}
+		</svg>
+	</div>
+}
+
