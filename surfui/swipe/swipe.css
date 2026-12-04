@@ -1,0 +1,20 @@
+.swipe{display:flex;flex-direction:column;gap:calc(var(--spacing,4px)*2.5)}
+.swipe-item{touch-action:pan-y;cursor:grab}
+/* The item's own box stays put, so a drag's steps measure against where it
+   began; its body moves. */
+.swipe-body{box-sizing:border-box;padding:calc(var(--spacing,4px)*3) calc(var(--spacing,4px)*3.5);border:1px solid var(--color-border,#2e3d7c);border-radius:var(--radius-lg,12px);background:var(--color-card,#1a2759);color:var(--color-card-foreground,inherit)}
+.swipe-body h2{margin:0;font-size:1rem;font-weight:600}
+.swipe-body p{margin:0;font-size:.875rem;color:var(--color-muted-foreground,#9aa3c7)}
+/* Deltas: the program writes where the drag is, as a part of the width. */
+.swipe[data-feedback=deltas] .swipe-body{translate:calc(var(--swipe-at,0) * 100%) 0;opacity:calc(1 - min(.8, max(var(--swipe-at,0), -1 * var(--swipe-at,0)) * 1.5));transition:translate .2s,opacity .2s}
+.swipe[data-feedback=deltas] .dragging>.swipe-body{transition:none}
+.swipe-body{position:relative}
+.swipe-close{position:absolute;top:calc(var(--spacing,4px)*2);right:calc(var(--spacing,4px)*2);width:28px;height:28px;border:0;border-radius:var(--radius-md,8px);background:none;color:var(--color-muted-foreground,#9aa3c7);font:inherit;cursor:pointer}
+.swipe-close:hover{background:var(--color-border,#2e3d7c);color:inherit}
+/* Release: the host's translation, held until the app answers. The host
+   sets its properties on the item; its body pulls them, as they are
+   registered not to inherit. */
+.swipe-item>.swipe-body{--hotty-translate-x:inherit;--hotty-translate-y:inherit}
+.swipe[data-feedback=release] .swipe-body{translate:calc(var(--hotty-translate-x,0) * 1px) 0;opacity:calc(1 - min(.8, max(var(--hotty-translate-x,0), -1 * var(--hotty-translate-x,0)) / 300));transition:translate .2s,opacity .2s}
+.swipe[data-feedback=release] .swipe-item:is(:active,[data-hotty-drag])>.swipe-body{transition:none}
+.swipe-item[aria-busy=true]>.swipe-body{outline:2px dashed var(--color-ring,#4fc1c6);outline-offset:-2px}
