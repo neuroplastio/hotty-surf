@@ -125,7 +125,7 @@ An icon-only button needs an accessible label so the character-cell fallback
 Install the CLI:
 
 ```sh
-go install neuroplast.io/hotty-surf/cmd/hotty-surf@v0.10.1
+go install neuroplast.io/hotty-surf/cmd/hotty-surf@v0.11.0
 ```
 
 Commands for apps whose `main` uses `surfapp.Run`:
@@ -203,7 +203,7 @@ All public packages use the `surf` prefix:
 
 ## Status
 
-`v0.10.1` is the current release, on hotty 0.11. Below `1.0`, minor versions may break the API
+`v0.11.0` is the current release, on hotty 0.12. Below `1.0`, minor versions may break the API
 (`v0.7` replaces `v0.6`'s `.surf` templates with `templ` and the `surf*`
 package layout). Up to `v0.2.0` the module was
 `github.com/neuroplastio/hotty-surf`; from `v0.3.0` it is

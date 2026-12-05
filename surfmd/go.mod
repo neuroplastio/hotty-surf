@@ -10,20 +10,11 @@ go 1.26.0
 // tag of either module requires a tagged hotty-surf (gov P-5).
 replace neuroplast.io/hotty-surf => ../
 
-// Built against hotty-go's local hotty-0.12 until hotty-go v0.12.0 is
-// tagged; the replaces go when it is required instead.
-replace (
-	neuroplast.io/hotty-go => ../../../hotty-go/hotty-0.12
-	neuroplast.io/hotty-go/hottyedit => ../../../hotty-go/hotty-0.12/hottyedit
-	neuroplast.io/hotty-go/hottyterm => ../../../hotty-go/hotty-0.12/hottyterm
-	neuroplast.io/hotty-go/hottytest => ../../../hotty-go/hotty-0.12/hottytest
-)
-
 require (
 	github.com/a-h/templ v0.3.1118
 	github.com/yuin/goldmark v1.8.7
 	golang.org/x/net v0.62.0
-	neuroplast.io/hotty-go v0.11.0
+	neuroplast.io/hotty-go v0.12.0
 	neuroplast.io/hotty-surf v0.9.0
 )
 
@@ -47,8 +38,8 @@ require (
 	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
-	neuroplast.io/hotty-go/hottyedit v0.11.0 // indirect
-	neuroplast.io/hotty-go/hottyterm v0.11.0 // indirect
-	neuroplast.io/hotty-go/hottytest v0.11.0 // indirect
+	neuroplast.io/hotty-go/hottyedit v0.12.0 // indirect
+	neuroplast.io/hotty-go/hottyterm v0.12.0 // indirect
+	neuroplast.io/hotty-go/hottytest v0.12.0 // indirect
 	neuroplast.io/myelin/myelinkey v0.2.0 // indirect
 )
