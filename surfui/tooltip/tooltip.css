@@ -7,3 +7,12 @@
 [data-tooltip][data-arrow]::after {
   background-color: var(--popover);
 }
+
+/* A touch screen shows :hover on a tap, so a tap would show the tip. */
+@media (hover: none) {
+  [data-tooltip]:hover:not(:focus-visible)::before,
+  [data-tooltip][data-arrow]:hover:not(:focus-visible)::after {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
