@@ -491,11 +491,18 @@ func (s *Surface) event(e hotty.Event) error {
 			}
 		}
 	}
-	if !ran {
+	if !ran || s.unchanged {
+		s.unchanged = false
 		return nil
 	}
 	return s.send()
 }
+
+// Unchanged says that the handler running changed nothing a render shows,
+// as a drag's move does while the host moves what it drags itself (SPEC
+// §9.11): its event goes without a render, and Ready answers it, unless
+// another event of the same read changes something.
+func (s *Surface) Unchanged() { s.unchanged = true }
 
 // viewed tells each element with a View handler whether it is in view, when
 // that differs from what it was last told; one never told is out of view.

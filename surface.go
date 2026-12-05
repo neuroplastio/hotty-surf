@@ -31,6 +31,9 @@ type Surface struct {
 	// and held once one of them changed something: the run sends once,
 	// after its last.
 	holding, held bool
+	// unchanged says the handler running changed nothing a render shows
+	// (Unchanged).
+	unchanged bool
 	// rounds is what the measurements' stamps count (trace.go).
 	rounds roundStats
 
