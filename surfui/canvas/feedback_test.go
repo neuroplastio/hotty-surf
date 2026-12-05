@@ -47,7 +47,7 @@ func TestFeedbackMarkup(t *testing.T) {
 	for k, want := range map[string]string{
 		"data-on":      "drag gesture wheel view aux contextmenu",
 		"data-release": "coast",
-		"data-wheel":   "move",
+		"data-wheel":   "move hold",
 		"data-zoom":    "--canvas-zoom minimum-scale=0.1 maximum-scale=30 bounce snap(1, 2)",
 		"data-steps":   "720 432",
 	} {
@@ -117,12 +117,12 @@ func TestFeedbackPinch(t *testing.T) {
 	}
 }
 
-// The wheel pans as the host moved it, and with Ctrl zooms about the
-// pointer.
+// The wheel pans at its rest, by what the host held and showed (move
+// hold), and with Ctrl zooms about the pointer round by round.
 func TestFeedbackWheel(t *testing.T) {
 	b, _ := fb(t, canvas.Props{})
 	b.event(hotty.Event{Kind: hotty.EventWheel, Target: "pad", Wheel: &hotty.Wheel{DX: 10, DY: 5}, Offset: vec(0, 0)})
-	b.camera(-10, -5, 1)
+	b.camera(0, 0, 1)
 	b.event(hotty.Event{Kind: hotty.EventWheelEnd, Target: "pad", Translation: vec(-10, -5)})
 	b.camera(-10, -5, 1)
 	b.event(hotty.Event{Kind: hotty.EventWheel, Target: "pad", Mods: hotty.ModCtrl, Wheel: &hotty.Wheel{DY: -500 * math.Ln2}, Offset: vec(90, 95)})

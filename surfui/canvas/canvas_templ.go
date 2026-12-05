@@ -570,6 +570,7 @@ func (v *view) padHandlers() []surf.Handler {
 // and a finger with Hand, the middle button (the nearest element with
 // aux, SPEC §9), and over the app's children what they don't take.
 func (v *view) attrs(ctx context.Context) templ.Attributes {
+	s := surf.Of(ctx)
 	hs := []surf.Handler{
 		surf.Key(func(k string) bool {
 			var took bool
@@ -579,9 +580,24 @@ func (v *view) attrs(ctx context.Context) templ.Attributes {
 	}
 	if v.fb {
 		hs = append(hs,
-			surf.Drag(func(d surf.DragEvent) { v.watch(func() { v.pan(d) }) }),
-			surf.Gesture(func(g surf.GestureEvent) { v.watch(func() { v.pinched(g) }) }),
-			surf.Wheel(func(w surf.WheelEvent) { v.watch(func() { v.wheeled(w) }) }),
+			surf.Drag(func(d surf.DragEvent) {
+				v.watch(func() { v.pan(d) })
+				if moving(d) && s != nil {
+					s.Unchanged()
+				}
+			}),
+			surf.Gesture(func(g surf.GestureEvent) {
+				v.watch(func() { v.pinched(g) })
+				if !g.Start && !g.End && s != nil {
+					s.Unchanged()
+				}
+			}),
+			surf.Wheel(func(w surf.WheelEvent) {
+				v.watch(func() { v.wheeled(w) })
+				if !w.End && w.Mods&hotty.ModCtrl == 0 && s != nil {
+					s.Unchanged()
+				}
+			}),
 			surf.View(func(bool) {}),
 		)
 	} else {
@@ -607,7 +623,7 @@ func (v *view) attrs(ctx context.Context) templ.Attributes {
 	}
 	if v.fb {
 		a["data-release"] = "coast"
-		a["data-wheel"] = "move"
+		a["data-wheel"] = "move hold"
 		a["data-zoom"] = v.zoomBounds()
 	}
 	// The camera's zoom, which the world scales by, and data-zoom's
@@ -966,6 +982,10 @@ func (v *view) pan(d surf.DragEvent) {
 
 // coastFor is how long a coast let go at u lasts: until what is left of
 // it is under half a pixel on both axes (SPEC §9.11).
+// moving says d is a move of a pan the host shows itself: the view
+// commits it at its end.
+func moving(d surf.DragEvent) bool { return !d.Start && !d.End && !d.CoastCancel }
+
 func coastFor(u hotty.Vec2) time.Duration {
 	sp := math.Max(math.Abs(u.X), math.Abs(u.Y))
 	lr := -math.Log(coastRate)
@@ -1022,6 +1042,9 @@ func (v *view) pinched(g surf.GestureEvent) {
 // pointer of the last wheel.
 func (v *view) wheeled(w surf.WheelEvent) {
 	if w.End {
+		if t := w.Translation; t != nil && finite(t.X, t.Y) {
+			v.st.cam = moved(v.st.Camera(), t.X, t.Y)
+		}
 		n, err := strconv.ParseFloat(w.To, 64)
 		if w.To == "" || err != nil || !(n > 0) || !finite(n) {
 			return
@@ -1037,7 +1060,8 @@ func (v *view) wheeled(w surf.WheelEvent) {
 	}
 	c := v.st.Camera()
 	if w.Mods&hotty.ModCtrl == 0 {
-		v.st.cam = moved(c, -w.DX, -w.DY)
+		// The host holds the plain wheel's moves until the rest
+		// (data-wheel="move hold"): wheelend's translation moves the view.
 		return
 	}
 	f := math.Exp(-w.DY / 500)
@@ -1159,7 +1183,7 @@ func canvasMarkup(v *view) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs("canvas " + v.zoom())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1075, Col: 31}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1099, Col: 31}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
@@ -1258,7 +1282,7 @@ func canvasMarkup(v *view) templ.Component {
 			var templ_7745c5c3_Var5 string
 			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.worldStyle())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1084, Col: 51}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1108, Col: 51}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {
@@ -1277,7 +1301,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var6 string
 					templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(tileID(v.p.ID, t)).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1088, Col: 34}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1112, Col: 34}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 					if templ_7745c5c3_Err != nil {
@@ -1290,7 +1314,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var7 string
 					templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.st.cut.box(t))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1088, Col: 80}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1112, Col: 80}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 					if templ_7745c5c3_Err != nil {
@@ -1330,7 +1354,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var8 string
 					templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.st.cut.margin()).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1096, Col: 43}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1120, Col: 43}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 					if templ_7745c5c3_Err != nil {
@@ -1343,7 +1367,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var9 string
 					templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.st.cut.box(t))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1098, Col: 30}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1122, Col: 30}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 					if templ_7745c5c3_Err != nil {

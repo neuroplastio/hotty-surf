@@ -695,7 +695,7 @@ type WheelEvent struct {
 	// host didn't say.
 	Offset *hotty.Vec2
 	// End is true, and Wheel zero, once the wheels stop on an element
-	// with data-wheel="move" (wheelend): Translation is how far the host
+	// with data-wheel="move" or "move hold" (wheelend): Translation is how far the host
 	// showed them move it, in CSS pixels, and To where its data-release
 	// settled it, as a DragEvent's End says them.
 	End         bool
