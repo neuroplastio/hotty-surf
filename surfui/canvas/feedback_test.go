@@ -257,3 +257,46 @@ func TestFeedbackEraserHasNoInk(t *testing.T) {
 		t.Fatalf("the right button dragged %q", target)
 	}
 }
+
+// The tool's layer fills the eraser's around it as it fills the canvas:
+// a left drag on it is the tool's, with the host's ink.
+func TestFeedbackDrawUnderRightButton(t *testing.T) {
+	if css := canvas.CSS(); !strings.Contains(css, "[data-hotty-canvas] .canvas-tool{position:absolute;inset:0}") {
+		t.Fatalf("the nested tool layer is not placed: %s", css)
+	}
+	b, _ := fb(t, canvas.Props{RightButton: true, Ink: "3px red"})
+	b.do(b.h.DragStartButton("t", "pad-tool", hotty.ButtonPrimary, 1, 1), b.h.DragEnd("pad-tool", 1, 1))
+	b.want("finger=-1 mouse button=0 start=true end=false discard=false at=0,0",
+		"finger=-1 mouse button=0 start=false end=true discard=false at=0,0")
+	var target string
+	for _, e := range b.h.Events() {
+		if e.Kind == hotty.EventDragStart {
+			target = e.Target
+		}
+	}
+	if _, inked := b.h.Surface("t").Attr(target, "data-ink"); target != "pad-tool" || !inked {
+		t.Fatalf("the left button dragged %q, inked %v", target, inked)
+	}
+}
+
+// Under Hand with RightButton there is no eraser's layer: a left drag
+// reaches the canvas, which the host pans, and the canvas commits it.
+func TestFeedbackHandUnderRightButton(t *testing.T) {
+	b, _ := fb(t, canvas.Props{Hand: true, RightButton: true, Ink: "3px red"})
+	if html := b.h.Surface("t").HTML(); strings.Contains(html, "pad-erase") {
+		t.Fatalf("an eraser's layer under Hand: %s", html)
+	}
+	b.do(b.h.DragStartButton("t", "pad-tool", hotty.ButtonPrimary, 1, 1))
+	var target string
+	for _, e := range b.h.Events() {
+		if e.Kind == hotty.EventDragStart {
+			target = e.Target
+		}
+	}
+	if target != "pad" {
+		t.Fatalf("the left button dragged %q, want pad", target)
+	}
+	b.event(hotty.Event{Kind: hotty.EventDragEnd, Target: "pad", Drag: &hotty.Drag{}, Translation: vec(40, 30), Velocity: vec(0, 0)})
+	b.camera(40, 30, 1)
+	b.want()
+}

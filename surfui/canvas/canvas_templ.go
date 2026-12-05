@@ -120,7 +120,8 @@ type Props struct {
 	Hand bool
 	// RightButton gives the mouse's right button to the tool as a drag
 	// (Drag.Button 2, a whiteboard's eraser), where it otherwise opens
-	// what a context menu would.
+	// what a context menu would. On a host that moves the view, Hand
+	// leaves the right button to the context menu.
 	RightButton bool
 	// Precise asks for every move of the tool's drags (surf.Path, SPEC
 	// §9.1), in Drag.Points: a brush wants them, where a box moved or
@@ -521,7 +522,7 @@ func (v *view) toolHandlers() []surf.Handler {
 	if v.p.Taps {
 		hs = append(hs, surf.ClickAt(v.click))
 	}
-	if v.p.RightButton && !v.erases() {
+	if v.p.RightButton && !v.fb {
 		hs = append(hs, surf.RightButton())
 	}
 	return hs
@@ -530,8 +531,10 @@ func (v *view) toolHandlers() []surf.Handler {
 // erases says the right button's drags are the tool's on a layer of their
 // own, around the tool's: a host that moves the view draws its ink on the
 // tool's layer alone, and a drag goes to the layer that takes its button
-// (SPEC §9), so an eraser draws no ink.
-func (v *view) erases() bool { return v.fb && v.p.RightButton }
+// (SPEC §9), so an eraser draws no ink. Not under Hand: that layer takes
+// the primary button's drags too, which then pan on the canvas, and the
+// right button opens the context menu.
+func (v *view) erases() bool { return v.fb && v.p.RightButton && !v.p.Hand }
 
 // eraseAttrs are that layer's: the right button's drags, every move of
 // them under Precise.
@@ -1156,7 +1159,7 @@ func canvasMarkup(v *view) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs("canvas " + v.zoom())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1072, Col: 31}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1075, Col: 31}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
@@ -1255,7 +1258,7 @@ func canvasMarkup(v *view) templ.Component {
 			var templ_7745c5c3_Var5 string
 			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.worldStyle())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1081, Col: 51}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1084, Col: 51}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {
@@ -1274,7 +1277,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var6 string
 					templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(tileID(v.p.ID, t)).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1085, Col: 34}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1088, Col: 34}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 					if templ_7745c5c3_Err != nil {
@@ -1287,7 +1290,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var7 string
 					templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.st.cut.box(t))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1085, Col: 80}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1088, Col: 80}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 					if templ_7745c5c3_Err != nil {
@@ -1327,7 +1330,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var8 string
 					templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.st.cut.margin()).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1093, Col: 43}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1096, Col: 43}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 					if templ_7745c5c3_Err != nil {
@@ -1340,7 +1343,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var9 string
 					templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.st.cut.box(t))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1095, Col: 30}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1098, Col: 30}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 					if templ_7745c5c3_Err != nil {

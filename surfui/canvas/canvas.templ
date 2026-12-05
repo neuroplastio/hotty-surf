@@ -103,7 +103,8 @@ type Props struct {
 	Hand bool
 	// RightButton gives the mouse's right button to the tool as a drag
 	// (Drag.Button 2, a whiteboard's eraser), where it otherwise opens
-	// what a context menu would.
+	// what a context menu would. On a host that moves the view, Hand
+	// leaves the right button to the context menu.
 	RightButton bool
 	// Precise asks for every move of the tool's drags (surf.Path, SPEC
 	// §9.1), in Drag.Points: a brush wants them, where a box moved or
@@ -504,7 +505,7 @@ func (v *view) toolHandlers() []surf.Handler {
 	if v.p.Taps {
 		hs = append(hs, surf.ClickAt(v.click))
 	}
-	if v.p.RightButton && !v.erases() {
+	if v.p.RightButton && !v.fb {
 		hs = append(hs, surf.RightButton())
 	}
 	return hs
@@ -513,8 +514,10 @@ func (v *view) toolHandlers() []surf.Handler {
 // erases says the right button's drags are the tool's on a layer of their
 // own, around the tool's: a host that moves the view draws its ink on the
 // tool's layer alone, and a drag goes to the layer that takes its button
-// (SPEC §9), so an eraser draws no ink.
-func (v *view) erases() bool { return v.fb && v.p.RightButton }
+// (SPEC §9), so an eraser draws no ink. Not under Hand: that layer takes
+// the primary button's drags too, which then pan on the canvas, and the
+// right button opens the context menu.
+func (v *view) erases() bool { return v.fb && v.p.RightButton && !v.p.Hand }
 
 // eraseAttrs are that layer's: the right button's drags, every move of
 // them under Precise.

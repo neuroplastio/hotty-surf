@@ -4,8 +4,9 @@
 [data-hotty-canvas]:focus{outline:none}
 /* Under a host that moves the view: the tool takes its drags on a layer
    over the canvas, under the world, which lets a press through to it but
-   on an element of the app's that takes its own. */
-[data-hotty-canvas]>.canvas-tool{position:absolute;inset:0}
+   on an element of the app's that takes its own. The tool's layer fills
+   the eraser's around it as it fills the canvas. */
+[data-hotty-canvas] .canvas-tool{position:absolute;inset:0}
 [data-hotty-canvas][data-release]>.canvas-world{pointer-events:none}
 [data-hotty-canvas][data-release]>.canvas-world [data-on]{pointer-events:auto}
 /* The world, at the camera (--canvas-x/-y, --canvas-zoom from the canvas) moved by the host's
