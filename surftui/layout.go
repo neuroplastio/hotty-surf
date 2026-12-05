@@ -1722,6 +1722,10 @@ func (l *layout) inline(nodes []*html.Node, stop *html.Node, x, y, w int, in inh
 		lineUsed = true
 		used = max(used, cx)
 	}
+	// Kept spaces that end the text break nothing: they are drawn.
+	if len(pend) > 0 && pend[0].p.hard {
+		flush()
+	}
 	// A break that ends the text makes no line of its own.
 	h = cy
 	if lineUsed {
