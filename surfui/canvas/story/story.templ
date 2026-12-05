@@ -182,7 +182,7 @@ func (c *chart) pinStyle() templ.SafeCSS {
 // pinAttrs make the pin draggable where the host moves it; a host that
 // doesn't moves the map alone.
 func pinAttrs(ctx context.Context, c *chart) templ.Attributes {
-	if !c.view.OnHost() {
+	if !c.view.HostMoves() {
 		return templ.Attributes{}
 	}
 	a := surf.On(ctx, "pin", surf.Drag(c.drop))

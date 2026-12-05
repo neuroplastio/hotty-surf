@@ -80,6 +80,10 @@ type shownToast struct {
 	swipeX, swipeCol int
 	swipe            int
 	swiped           bool
+	// gone is the side a swipe the host moved threw the toast off, where
+	// it stays while it fades: the host lets go of its translation once
+	// the program answers.
+	gone string
 }
 
 var nowFn = time.Now
@@ -330,7 +334,9 @@ func (st *State) swipeWheel(t *shownToast) func(surf.WheelEvent) {
 	}
 }
 
-// thrown closes t where its swipe went off a side.
+// thrown closes t where its swipe went off a side. A toast that closes
+// itself stays off that side while it fades; one whose OnClose the app
+// refused goes back.
 func (st *State) thrown(t *shownToast, to string) {
 	if to != "left" && to != "right" {
 		return
@@ -338,6 +344,7 @@ func (st *State) thrown(t *shownToast, to string) {
 	if t.OnClose != nil {
 		t.OnClose()
 	} else {
+		t.gone = to
 		st.close(t)
 	}
 }
@@ -487,6 +494,9 @@ templ toastItem(st *State, t *shownToast) {
 		if t.swipe != 0 {
 			data-swipe
 			style={ t.swipeStyle() }
+		}
+		if t.gone != "" {
+			data-gone={ t.gone }
 		}
 		class="toast"
 		role={ t.role() }

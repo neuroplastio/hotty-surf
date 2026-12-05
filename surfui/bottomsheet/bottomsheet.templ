@@ -5,12 +5,14 @@
 package bottomsheet
 
 import (
+	"context"
 	_ "embed"
 	"math"
 	"strconv"
 	"strings"
 
 	"neuroplast.io/hotty-surf"
+	"neuroplast.io/hotty-surf/internal/core/rt"
 	"neuroplast.io/hotty-surf/surfui"
 	"neuroplast.io/hotty-surf/surfui/internal/host"
 	"neuroplast.io/hotty-surf/surfui/util"
@@ -68,9 +70,56 @@ type State struct {
 
 // View renders the sheet in its box. Under a host that moves what is
 // dragged (SPEC §9.11) the host pulls it and settles it on a detent with
-// data-release's snap; otherwise each move is the program's.
+// data-release's snap; otherwise each move is the program's. Its handle
+// is a vertical slider over the detents (role slider), which the keys
+// move: the up arrow and Page Up to the next detent up, the down arrow
+// and Page Down to the next down, Home to the lowest and End to the
+// highest. In cells the sheet is a block: the handle's line, which says
+// the detent, over what it holds.
 func View(st *State, p Props) templ.Component {
 	return box(st, p)
+}
+
+var handleKeys = []string{"arrow_up", "arrow_down", "page_up", "page_down", "home", "end"}
+
+// key moves the sheet to a detent by the handle's keys, through OnChange.
+func key(p Props, k string) bool {
+	i, n := at(p), len(p.Detents)
+	switch k {
+	case "arrow_up", "page_up":
+		i = min(n-1, i+1)
+	case "arrow_down", "page_down":
+		i = max(0, i-1)
+	case "home":
+		i = 0
+	case "end":
+		i = n - 1
+	default:
+		return false
+	}
+	rest(p, i)
+	return true
+}
+
+// handle is the handle's attributes: the slider the keys move.
+func handle(ctx context.Context, p Props) templ.Attributes {
+	a := util.ScopeAttrs(ctx, util.KitOn(ctx, p.ID+"-handle", surf.Key(func(k string) bool { return key(p, k) }, handleKeys...)))
+	i := at(p)
+	a["role"] = "slider"
+	a["tabindex"] = "0"
+	a["aria-orientation"] = "vertical"
+	a["aria-valuemin"] = "0"
+	a["aria-valuemax"] = strconv.Itoa(len(p.Detents) - 1)
+	a["aria-valuenow"] = strconv.Itoa(i)
+	a["aria-valuetext"] = p.Detents[i].Name
+	return a
+}
+
+func required(ctx context.Context, p Props) string {
+	if p.ID == "" {
+		rt.Fault(ctx, "bottomsheet.View: ID is required")
+	}
+	return ""
 }
 
 func full(p Props) float64 {
@@ -196,7 +245,13 @@ func (st *State) style(p Props) templ.SafeCSS {
 }
 
 templ box(st *State, p Props) {
-	if len(p.Detents) > 0 {
+	{{ required(ctx, p) }}
+	if len(p.Detents) > 0 && surfui.ModeOf(ctx) != surfui.ModeHotty {
+		<section id={ p.ID } class={ util.JoinClass("bottomsheet-cells", p.Class) }>
+			<div class="bottomsheet-handle" { handle(ctx, p)... }>{ p.Detents[at(p)].Name }</div>
+			{ children... }
+		</section>
+	} else if len(p.Detents) > 0 {
 		<div
 			if !host.Feedback(ctx) {
 				{ surf.On(ctx, p.ID+"-box", surf.Drag(st.drag(p)))... }
@@ -212,12 +267,12 @@ templ box(st *State, p Props) {
 					class="bottomsheet"
 					style={ st.style(p) }
 				>
-					<div class="bottomsheet-handle" aria-hidden="true"></div>
+					<div class="bottomsheet-handle" { handle(ctx, p)... }></div>
 					{ children... }
 				</section>
 			} else {
 				<section id={ p.ID } class="bottomsheet" style={ st.style(p) }>
-					<div class="bottomsheet-handle" aria-hidden="true"></div>
+					<div class="bottomsheet-handle" { handle(ctx, p)... }></div>
 					{ children... }
 				</section>
 			}

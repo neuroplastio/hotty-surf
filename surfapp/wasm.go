@@ -169,7 +169,8 @@ func (w writer) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// capsOf reads the negotiated protocol version and mod key from the page.
+// capsOf reads the negotiated protocol version, the mod key and the
+// features (feedback among them) from the page.
 func capsOf(c js.Value) hotty.Caps {
 	var caps hotty.Caps
 	if v := c.Get("v"); v.Type() == js.TypeString {
@@ -177,6 +178,13 @@ func capsOf(c js.Value) hotty.Caps {
 	}
 	if m := c.Get("mod"); m.Type() == js.TypeString {
 		caps.Mod = m.String()
+	}
+	if fs := c.Get("features"); fs.Type() == js.TypeObject {
+		for i := range fs.Length() {
+			if f := fs.Index(i); f.Type() == js.TypeString {
+				caps.Features = append(caps.Features, f.String())
+			}
+		}
 	}
 	return caps
 }

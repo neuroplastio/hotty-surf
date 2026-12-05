@@ -16,7 +16,9 @@ type state struct {
 func Register(r *story.Registry) {
 	r.Add(story.Story{
 		ID:   "bottomsheet/default",
-		Doc:  "A sheet pulled up by its handle to a peek, half and full, which says the detent a pull would rest at while it is pulled",
+		Doc:  "A sheet pulled up by its handle to a peek, half and full, which says the detent a pull would rest at while it is pulled; the arrows and Page keys move it on its handle",
+		Keys: []string{"tab", "arrow_up"},
+		Want: "at half",
 		View: func() templ.Component { return showcase(&state{value: "peek"}) },
 	})
 }

@@ -93,7 +93,7 @@ Of 41 components:
 - **behaviour:** 11 scripts translated (`accordion.js`, `combobox.js`, `command.js`, `drawer.js`, `dropdown-menu.js`, `popover.js`, `range.js`, `select.js`, `sidebar.js`, `tabs.js`, `toast.js`); 5 components by hand (board, bottomsheet, canvas, chart, dialog); 25 with none.
 - **browser:** 17 components rely on a browser feature.
 - **status:** 35 done, 1 port, 5 new, 0 waits.
-- **tests:** render 1, spec 30, differential 2, keys-cells 21.
+- **tests:** render 1, spec 30, differential 2, keys-cells 23.
 
 ## The components
 
@@ -103,12 +103,12 @@ Of 41 components:
 | alert | css | - | - | - | `alert/default` | `spec` | done | migrated to ui/alert; Default, Destructive |
 | avatar | css | - | `<img>` | - | `avatar/default` | `spec` | done | migrated to ui/avatar; sizes sm, lg; an image comes from cid: or data: only (SPEC §7) |
 | badge | css | - | - | - | `badge/default` | `spec` | done | migrated to ui/badge; Default (primary), Secondary, Outline, Destructive, Ghost, Link; amber warning by class |
-| board | hand | hand | - | - | `board/default` | `spec` | new | not Basecoat's: shapes dragged by whole steps of a grid, on the host with hotty 0.12's grid(n), by the program otherwise; its names wait for a pack |
-| bottomsheet | hand | hand | - | - | `bottomsheet/default` | `spec` | new | not Basecoat's: a sheet pulled to its detents, on the host with hotty 0.12's snap and aim, by the program otherwise; its names wait for a pack |
+| board | hand | hand | - | - | `board/default` | `spec`, `keys-cells` | new | not Basecoat's: shapes dragged by whole steps of a grid, on the host with hotty 0.12's grid(n), by the program otherwise; its names wait for a pack |
+| bottomsheet | hand | hand | - | - | `bottomsheet/default` | `spec`, `keys-cells` | new | not Basecoat's: a sheet pulled to its detents, on the host with hotty 0.12's snap and aim, by the program otherwise; its names wait for a pack |
 | breadcrumb | css | - | - | - | `breadcrumb/default` | `spec` | done | migrated to ui/breadcrumb; its links are hyperlinks, the terminal's (SPEC §9) |
 | button | css | - | - | - | `button/default` | `spec`, `keys-cells` | done | migrated to ui/button; sizes: ui.Size (XSmall…Large) and IconOnly |
 | button-group | css | - | - | - | `button-group/default` | `spec`, `keys-cells` | done | migrated to ui/buttongroup; horizontal, vertical, separator |
-| canvas | hand | hand | - | - | `canvas/scribble`, `canvas/map` | `spec` | new | not Basecoat's: a pan and zoom view over the app's world, on hotty 0.10's fingers, gestures and wheel; on a 0.12 host with feedback the host pans, coasts and zooms it, and it tiles the world (the spike's viewport); its names wait for a pack |
+| canvas | hand | hand | - | - | `canvas/scribble`, `canvas/map` | `spec` | new | not Basecoat's: a pan and zoom view over the app's world, on hotty 0.10's fingers, gestures and wheel; on a 0.12 host with feedback the host pans, coasts and zooms it, and it tiles the world; its names wait for a pack |
 | card | css | - | - | - | `card/default` | `spec` | done | migrated to ui/card; default, small, and stat cards |
 | chart | hand | hand | `<canvas>`, `Chart.js` | - | `chart/default` | `spec` | done | migrated to ui/chart |
 | checkbox | css | - | `<input type=checkbox>` | - | `checkbox/default` | `spec`, `keys-cells` | done | migrated to ui/checkbox; MDI glyphs in TUI, [ ]/[x] in ANSI/Plain |

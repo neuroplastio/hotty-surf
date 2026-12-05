@@ -11,3 +11,7 @@
 .board-grip{position:absolute;inset:0;pointer-events:none}
 .board-grip>.board-shape{pointer-events:auto}
 .board-grip.dragging>.board-shape{transition:none;z-index:1}
+.board-shape:focus-visible{outline:2px solid var(--color-ring,#4fc1c6);outline-offset:2px}
+/* In cells: a line a shape. */
+.board-cells{display:block}
+.board-row{display:block}

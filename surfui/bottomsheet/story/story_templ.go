@@ -26,7 +26,9 @@ type state struct {
 func Register(r *story.Registry) {
 	r.Add(story.Story{
 		ID:   "bottomsheet/default",
-		Doc:  "A sheet pulled up by its handle to a peek, half and full, which says the detent a pull would rest at while it is pulled",
+		Doc:  "A sheet pulled up by its handle to a peek, half and full, which says the detent a pull would rest at while it is pulled; the arrows and Page keys move it on its handle",
+		Keys: []string{"tab", "arrow_up"},
+		Want: "at half",
 		View: func() templ.Component { return showcase(&state{value: "peek"}) },
 	})
 }
@@ -57,7 +59,7 @@ func showcase(s *state) templ.Component {
 		var templ_7745c5c3_Var2 string
 		templ_7745c5c3_Var2, templ_7745c5c3_Err = templ.JoinStringErrs(s.value)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `story.templ`, Line: 28, Col: 55}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `story.templ`, Line: 30, Col: 55}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var2))
 		if templ_7745c5c3_Err != nil {
@@ -70,7 +72,7 @@ func showcase(s *state) templ.Component {
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(s.aim)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `story.templ`, Line: 28, Col: 76}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `story.templ`, Line: 30, Col: 76}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 		if templ_7745c5c3_Err != nil {

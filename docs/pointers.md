@@ -97,6 +97,12 @@ What it does by default:
 | `+` or `=`, `-` | zoom about the centre |
 | the arrows | pan |
 
+On a host that moves the view (Local feedback, below), the host moves it
+as it moves any element with `data-wheel="move"`: a wheel's notches pan
+the canvas rather than zoom it, Shift with them pans it as it pans
+without, Ctrl with the wheel zooms about the pointer, and a touchpad
+moves it 1:1, `Sensitivity` ignored.
+
 - **Overriding:** `Props` sets the sensitivity, the zoom's bounds
   (`MinZoom`, `MaxZoom`), `Hand`, `RightButton`, and `DiscardCut`, how
   long a stroke a gesture cut short may have lasted and still end with
@@ -151,10 +157,10 @@ program's otherwise, as on 0.11. An app writes nothing for it.
 | `toast` | a toast swiped sideways, or scrolled across, past 40% of its width is dismissed (`dismiss(x 40%)`) |
 | `bottomsheet` | the sheet follows the pull and settles on a detent (`snap(y …)`); `OnAim` hears the detent while it is pulled |
 | `board` | a shape follows the drag by whole steps of the grid (`grid(n)`) |
-| `canvas` | a drag pans and coasts (`coast`), a pinch and Ctrl with the wheel zoom within `MinZoom` and `MaxZoom` (with `Bounce`) and settle on `Snaps`, the wheel pans (`data-wheel="move"`); the tool draws on a layer of its own, with the host's `Ink` under it |
+| `canvas` | a drag pans and coasts (`coast`), a pinch and Ctrl with the wheel zoom within `MinZoom` and `MaxZoom` (with `Bounce`) and settle on `Snaps`, the wheel pans (`data-wheel="move"`), its notches too; the tool draws on a layer of its own, with the host's `Ink` under it, and the right button's drags (`RightButton`) on a layer around it, with none; with `Hand`, every pointer pans, a pen's too |
 
 - **The app's own children of a canvas** that take their own drag ask
-  `State.OnHost()`: where it is true, they have `data-release` (`stay`,
+  `State.HostMoves()`: where it is true, they have `data-release` (`stay`,
   `grid(n)`) and commit at the drag's End, dividing the host's
   translation by the zoom, and pull `--hotty-translate-x` and `-y`
   divided by `--canvas-zoom` into their `translate`. The middle button, the

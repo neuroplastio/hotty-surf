@@ -3,11 +3,14 @@
 package board
 
 import (
+	"context"
 	_ "embed"
 	"math"
 	"strconv"
 
+	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-surf"
+	"neuroplast.io/hotty-surf/internal/core/rt"
 	"neuroplast.io/hotty-surf/surfui"
 	"neuroplast.io/hotty-surf/surfui/internal/host"
 	"neuroplast.io/hotty-surf/surfui/util"
@@ -27,32 +30,36 @@ func Register(r *surfui.Registry) {
 // Shape is a box on the board, in CSS pixels from its top left.
 type Shape struct {
 	// ID is the shape's element id, unique on the page; it is required.
-	ID         string
-	Label      string
+	ID string
+	// Label is the text the shape shows, and names it to a screen reader.
+	Label string
+	// X and Y are where its top left is, and W and H its size.
 	X, Y, W, H float64
 	// Locked shapes don't move.
 	Locked bool
 }
 
-// Props configures a Board.
+// Props configures a Board. The board fills what holds it.
 type Props struct {
-	ID     string
-	Class  string
+	// ID is the board's element id; it is required.
+	ID string
+	// Class is added to the board's.
+	Class string
+	// Shapes are the board's, drawn in order, the last on top.
 	Shapes []Shape
 	// Grid is the step a move goes by, in CSS pixels; 0 is 20.
 	Grid float64
-	// Width and Height are the board's, in CSS pixels: where the host
-	// doesn't move a drag, the program measures it in them.
-	Width, Height float64
 	// OnPlace hears a shape put down at x, y: where it was moved by whole
 	// steps of the grid. The app moves it there in Shapes, or leaves it
 	// where it was: it goes back.
 	OnPlace func(id string, x, y float64)
 }
 
-// State is a Board's own: a move the program follows, where the host
-// doesn't move it.
+// State is a Board's own: its size as the host laid it out, and a move
+// the program follows, where the host doesn't move it.
 type State struct {
+	area   hotty.Area
+	w, h   int
 	id     string
 	x, y   int
 	dx, dy float64
@@ -60,12 +67,51 @@ type State struct {
 
 // View renders the board. Under a host that moves what is dragged (SPEC
 // §9.11) the host drags a shape by the grid's steps (data-release's
-// grid); otherwise each move is the program's.
+// grid); otherwise each move is the program's, in steps of a CSS pixel,
+// which the board measures as the host lays it out, in cells times the
+// host's cell (cellcss). A shape that has the keyboard moves by a step of
+// the grid with each arrow, five with Shift. In cells the board is a
+// list, a line a shape, saying where each is.
 func View(st *State, p Props) templ.Component {
 	if p.Grid <= 0 {
 		p.Grid = 20
 	}
 	return board(st, p)
+}
+
+// measure takes the board's size from its area and the host's cell, and
+// faults on a board with no ID.
+func (st *State) measure(ctx context.Context, p Props) string {
+	if p.ID == "" {
+		rt.Fault(ctx, "board.View: ID is required")
+	}
+	f := rt.From(ctx)
+	if f == nil {
+		return ""
+	}
+	f.Read("the host's cell size")
+	a, cell := st.area, f.CellCSS
+	if a.W > 0 && a.H > 0 && cell.W > 0 && cell.H > 0 {
+		st.w, st.h = max(1, int(math.Round(float64(a.W)*cell.W))), max(1, int(math.Round(float64(a.H)*cell.H)))
+	}
+	return ""
+}
+
+// attrs are the board's own: its area, which a view event reports.
+func (st *State) attrs(ctx context.Context, p Props) templ.Attributes {
+	a := surf.On(ctx, p.ID, surf.View(func(bool) {}))
+	if f := rt.From(ctx); f != nil {
+		if h := f.Get(p.ID); h != nil {
+			h.Area = func(ar hotty.Area) bool {
+				if ar == st.area {
+					return false
+				}
+				st.area = ar
+				return true
+			}
+		}
+	}
+	return a
 }
 
 // snap is v in whole steps of n: a move's translation, as the host rounds
@@ -106,6 +152,46 @@ func place(p Props, s Shape, dx, dy float64) {
 	}
 }
 
+var shapeKeys = []string{"arrow_left", "arrow_right", "arrow_up", "arrow_down", "shift+arrow_left", "shift+arrow_right", "shift+arrow_up", "shift+arrow_down"}
+
+// key moves a shape by the grid with the arrows, five steps with Shift.
+func key(p Props, s Shape, k string) bool {
+	n := p.Grid
+	if len(k) > 6 && k[:6] == "shift+" {
+		n, k = 5*p.Grid, k[6:]
+	}
+	switch k {
+	case "arrow_left":
+		place(p, s, -n, 0)
+	case "arrow_right":
+		place(p, s, n, 0)
+	case "arrow_up":
+		place(p, s, 0, -n)
+	case "arrow_down":
+		place(p, s, 0, n)
+	default:
+		return false
+	}
+	return true
+}
+
+// shape is a shape's own attributes: its keys, where it isn't locked,
+// and what it is to a screen reader, with handlers (its drag) beside them.
+func shape(ctx context.Context, p Props, s Shape, hs ...surf.Handler) templ.Attributes {
+	a := templ.Attributes{"id": s.ID}
+	if !s.Locked {
+		hs = append(hs, surf.Key(func(k string) bool { return key(p, s, k) }, shapeKeys...))
+		a = util.ScopeAttrs(ctx, util.KitOn(ctx, s.ID, hs...))
+		a["tabindex"] = "0"
+	} else {
+		a["aria-disabled"] = "true"
+	}
+	a["role"] = "group"
+	a["aria-roledescription"] = "shape"
+	a["aria-label"] = s.Label + " at " + num(s.X) + ", " + num(s.Y)
+	return a
+}
+
 func (st *State) style(s Shape) templ.SafeCSS {
 	css := "width:" + num(s.W) + "px;height:" + num(s.H) + "px;--board-x:" + num(s.X) + ";--board-y:" + num(s.Y)
 	if st.id == s.ID {
@@ -114,37 +200,49 @@ func (st *State) style(s Shape) templ.SafeCSS {
 	return templ.SafeCSS(css)
 }
 
-func steps(p Props) string {
-	return strconv.Itoa(int(math.Round(p.Width))) + " " + strconv.Itoa(int(math.Round(p.Height)))
-}
+func (st *State) steps() string { return strconv.Itoa(st.w) + " " + strconv.Itoa(st.h) }
 
 templ board(st *State, p Props) {
-	<div
-		if p.ID != "" {
-			id={ p.ID }
-		}
-		class={ util.JoinClass("board", p.Class) }
-		style={ templ.SafeCSS("--board-grid:" + num(p.Grid)) }
-	>
-		for _, s := range p.Shapes {
-			if s.Locked {
-				<div id={ s.ID } class="board-shape" data-locked style={ st.style(s) }>{ s.Label }</div>
-			} else if host.Feedback(ctx) {
-				<div
-					{ surf.On(ctx, s.ID, surf.Drag(released(p, s)))... }
-					data-release={ "grid(" + num(p.Grid) + ")" }
-					class="board-shape"
-					style={ st.style(s) }
-				>{ s.Label }</div>
-			} else {
-				<div
-					{ surf.On(ctx, s.ID+"-grip", surf.Drag(st.drag(p, s)))... }
-					class="board-grip"
-					data-steps={ steps(p) }
-				>
-					<div id={ s.ID } class="board-shape" style={ st.style(s) }>{ s.Label }</div>
+	{{ st.measure(ctx, p) }}
+	if surfui.ModeOf(ctx) != surfui.ModeHotty {
+		<div id={ p.ID } class={ util.JoinClass("board-cells", p.Class) }>
+			for _, s := range p.Shapes {
+				<div class="board-row" { shape(ctx, p, s)... }>
+					{ s.Label } { num(s.X) }, { num(s.Y) }
+					if s.Locked {
+						(locked)
+					}
 				</div>
 			}
-		}
-	</div>
+		</div>
+	} else {
+		<div
+			class={ util.JoinClass("board", p.Class) }
+			style={ templ.SafeCSS("--board-grid:" + num(p.Grid)) }
+			{ st.attrs(ctx, p)... }
+		>
+			for _, s := range p.Shapes {
+				if s.Locked {
+					<div class="board-shape" data-locked { shape(ctx, p, s)... } style={ st.style(s) }>{ s.Label }</div>
+				} else if host.Feedback(ctx) {
+					<div
+						{ shape(ctx, p, s, surf.Drag(released(p, s)))... }
+						data-release={ "grid(" + num(p.Grid) + ")" }
+						class="board-shape"
+						style={ st.style(s) }
+					>{ s.Label }</div>
+				} else {
+					<div
+						{ surf.On(ctx, s.ID+"-grip", surf.Drag(st.drag(p, s)))... }
+						class="board-grip"
+						if st.w > 0 {
+							data-steps={ st.steps() }
+						}
+					>
+						<div class="board-shape" { shape(ctx, p, s)... } style={ st.style(s) }>{ s.Label }</div>
+					</div>
+				}
+			}
+		</div>
+	}
 }

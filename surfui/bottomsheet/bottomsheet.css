@@ -1,6 +1,10 @@
 .bottomsheet-box{position:absolute;left:0;right:0;bottom:0;overflow:hidden;pointer-events:none}
 .bottomsheet{box-sizing:border-box;position:absolute;left:0;right:0;top:0;height:100%;pointer-events:auto;overflow:hidden;padding:0 calc(var(--spacing,4px)*4.5);border-radius:22px 22px 0 0;border-top:1px solid var(--color-border,#34468c);background:var(--color-popover,#1d2a60);color:var(--color-popover-foreground,inherit);box-shadow:0 -12px 30px color-mix(in oklab,var(--color-black,#000) 30%,transparent);cursor:grab;touch-action:none}
 .bottomsheet-handle{width:44px;height:5px;border-radius:3px;margin:10px auto 12px;background:var(--color-muted-foreground,#9aa3c7)}
+.bottomsheet-handle:focus-visible{outline:2px solid var(--color-ring,#4fc1c6);outline-offset:3px}
+/* In cells: the handle's line, saying the detent, over the content. */
+.bottomsheet-cells{display:block}
+.bottomsheet-cells>.bottomsheet-handle{width:auto;height:auto;margin:0;background:none}
 /* The sheet is --bottomsheet-offset below fully open, the program's or the
    host's snap, plus the host's translation while pulled; never above
    fully open. */

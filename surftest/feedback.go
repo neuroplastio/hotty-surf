@@ -44,13 +44,13 @@ func (r *Rig) CoastCancel(sel string, at hotty.Vec2) {
 	r.event(hotty.Event{Kind: hotty.EventCoastCancel, Target: attr(r.One(sel), "id"), Translation: &at})
 }
 
-// WheelMove is a wheel's or a touchpad's scroll w over the one element
-// matching sel, with mods held and the pointer at offset in it, as a host
-// with the feature feedback reports it over an element with
+// WheelMove is the wheel over the one element matching sel, dx and dy
+// CSS pixels as Wheel's, with mods held and the pointer at offset in it,
+// as a host with the feature feedback reports it over an element with
 // data-wheel="move": its surf.Wheel hears it.
-func (r *Rig) WheelMove(sel string, w hotty.Wheel, offset hotty.Vec2, mods int) {
+func (r *Rig) WheelMove(sel string, dx, dy float64, offset hotty.Vec2, mods int) {
 	r.t.Helper()
-	r.event(hotty.Event{Kind: hotty.EventWheel, Target: attr(r.One(sel), "id"), Mods: mods, Wheel: &w, Offset: &offset})
+	r.event(hotty.Event{Kind: hotty.EventWheel, Target: attr(r.One(sel), "id"), Mods: mods, Wheel: &hotty.Wheel{DX: dx, DY: dy}, Offset: &offset})
 }
 
 // WheelEnd is the wheels resting over the one element matching sel:

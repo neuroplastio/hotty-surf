@@ -2,6 +2,8 @@
 package story
 
 import (
+	"strconv"
+
 	"neuroplast.io/hotty-surf/internal/book/story"
 	"neuroplast.io/hotty-surf/surfui/board"
 )
@@ -14,8 +16,10 @@ type state struct {
 // Register adds board's stories to r.
 func Register(r *story.Registry) {
 	r.Add(story.Story{
-		ID:  "board/default",
-		Doc: "Shapes dragged by whole steps of a grid; a locked one takes no drag",
+		ID:   "board/default",
+		Doc:  "Shapes dragged by whole steps of a grid, or moved by the arrows; a locked one doesn't move",
+		Keys: []string{"tab", "arrow_right"},
+		Want: "Idea at 40, 20",
 		View: func() templ.Component {
 			return showcase(&state{shapes: []board.Shape{
 				{ID: "idea", Label: "Idea", X: 20, Y: 20, W: 100, H: 60},
@@ -26,6 +30,8 @@ func Register(r *story.Registry) {
 	})
 }
 
+func num(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+
 func (s *state) place(id string, x, y float64) {
 	for i := range s.shapes {
 		if s.shapes[i].ID == id {
@@ -35,7 +41,10 @@ func (s *state) place(id string, x, y float64) {
 }
 
 templ showcase(s *state) {
-	<div class="p-4">
-		@board.View(&s.board, board.Props{ID: "board", Width: 440, Height: 220, Shapes: s.shapes, OnPlace: s.place})
+	<div class="flex flex-col gap-2 p-4">
+		<div class="h-64">
+			@board.View(&s.board, board.Props{ID: "board", Shapes: s.shapes, OnPlace: s.place})
+		</div>
+		<p class="text-sm text-muted-foreground">{ s.shapes[0].Label } at { num(s.shapes[0].X) }, { num(s.shapes[0].Y) }</p>
 	</div>
 }

@@ -886,17 +886,18 @@ On a host with the feature `feedback` (SPEC §9.11) the host moves what is dragg
 - `surf.DragEvent.Translation`, `surf.DragEvent.Velocity`: at a dragend, how far the host moved the element and how fast it was let go, in CSS pixels, so the program commits where the user saw it go. Pointers, nil where the host moved nothing, as hotty-go's event carries them.
 - `surf.DragEvent.To`: where the host's `data-release` settled it (`"back"`, a snap's value, `"left"` for a dismiss), "" for none: the program needs no copy of the release's arithmetic.
 - `surf.DragEvent.CoastCancel`: a coast the host carried on with was stopped (a press, a new drag); `Translation` is where it stopped. On DragEvent rather than an event of its own, as the coast is the drag's.
+- `surf.GestureEvent.Col`, `Row`, `X`, `Y`, `HasX`, `HasY`, `Scale`, `Rotation`, `Fingers`: declared on surf's struct, where it embedded `hotty.Gesture`, so surf's API shows each field and hotty-go's next rename doesn't change it unseen. **A break:** the embedded `Gesture` field is gone, and the rotation is `Rotation`, hotty 0.12's name, where it was `Angle`.
 - `surf.GestureEvent.Translation`, `surf.GestureEvent.Origin`, `surf.GestureEvent.To`: at a gestureend, where the fingers' centre began and how far it moved, and the zoom snap `data-zoom` settled on; a canvas zooms about the centre where it ended, as the user saw it.
 - `surf.WheelEvent.Offset`: the pointer in the element, in CSS pixels, so a Ctrl-wheel zooms about it without the cells' rounding.
 - `surf.WheelEvent.End`, `surf.WheelEvent.Translation`, `surf.WheelEvent.To`: the wheels at rest over an element with `data-wheel="move"` (wheelend): the sum the host showed and where its release settled. End on WheelEvent rather than an event of its own, as a drag's end is on DragEvent.
 - `surf.Aim`, `surf.AimEvent` (`ID`, `To`): where a release would settle now, while the element is dragged, so a sheet lights the detent it will land on; its own handler, as the host sends it only to an element that asks (`aim` in data-on).
 - `surftest.Feedback`: a rig on a host with the feature, so a component's host path is tested as its program path is.
-- `surftest.Rig.Release`, `Rig.Aim`, `Rig.CoastCancel`, `Rig.WheelMove`, `Rig.WheelEnd`, `Rig.PinchRelease`: the host's 0.12 events, as a host with the feature reports them, where the rig's other methods play the 0.11 ones; each takes the values the host would have computed, since the test host doesn't lay out.
+- `surftest.Rig.Release`, `Rig.Aim`, `Rig.CoastCancel`, `Rig.WheelMove`, `Rig.WheelEnd`, `Rig.PinchRelease`: the host's 0.12 events, as a host with the feature reports them, where the rig's other methods play the 0.11 ones; each takes the values the host would have computed, since the test host doesn't lay out. WheelMove takes dx and dy as Wheel does.
 - `bottomsheet.View`, `bottomsheet.Register`, `bottomsheet.State`: a sheet pulled up from the bottom to its detents, the kit's View/State shape; its content is the templ children.
 - `bottomsheet.Props` (`ID`, `Class`, `Detents`, `Value`, `OnChange`, `OnAim`): Value and OnChange as the kit's controlled components have them, the detent's name; OnAim the detent a pull would settle on, from the host's aim.
 - `bottomsheet.Detent` (`Name`, `Height`): a detent by name, so Value is the app's word, not an index.
 - `board.View`, `board.Register`, `board.State`: shapes dragged on a grid, the kit's View/State shape.
-- `board.Props` (`ID`, `Class`, `Shapes`, `Grid`, `Width`, `Height`, `OnPlace`): Grid in CSS pixels (0 is 20); OnPlace, the shape's new place, snapped, as the app keeps the shapes.
+- `board.Props` (`ID`, `Class`, `Shapes`, `Grid`, `OnPlace`): Grid in CSS pixels (0 is 20); OnPlace, the shape's new place, snapped, as the app keeps the shapes. No size: the board measures itself as the canvas does, as the host lays it out.
 - `board.Shape` (`ID`, `Label`, `X`, `Y`, `W`, `H`, `Locked`): a shape where the app keeps it; Locked takes no drag.
 - `canvas.Props.Bounce`, `canvas.Props.Snaps`: the host's pinch past a bound, and the zooms it settles on (data-zoom's bounce and snap).
 - `canvas.Props.OnCamera`: the camera after each event that moved it, for a zoom label, where the app otherwise read State.Camera after every event.
@@ -905,5 +906,5 @@ On a host with the feature `feedback` (SPEC §9.11) the host moves what is dragg
 - `canvas.Rect` (`X`, `Y`, `W`, `H`), `canvas.State.Region`: the world the canvas has sent for and its level, for an app to cull and coarsen its children by.
 - `canvas.Props.Ink`: the stroke the host draws under the tool before the app's answer (data-ink, --hotty-ink).
 - `canvas.State.Size`: the box the canvas measured, in CSS pixels, for an app that fits its drawing to it.
-- `canvas.State.OnHost`: whether the host moves what is dragged, for the app's own children of the world, which choose their data-release by it.
+- `canvas.State.HostMoves`: whether the host moves what is dragged, for the app's own children of the world, which choose their data-release by it.
 - `bottomsheet/story.Register`, `board/story.Register`: their stories, each component's as canvas/story's is; the canvas's gains canvas/map, tiles and a pin dragged on the host.

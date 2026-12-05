@@ -103,3 +103,15 @@ func TestSwipeByTheProgramWithoutFeedback(t *testing.T) {
 		t.Fatalf("markup %s", h)
 	}
 }
+
+// A toast the host threw off a side, with no OnClose, stays off it in the
+// answer that hides it, while it fades.
+func TestThrownStaysOff(t *testing.T) {
+	st := &State{}
+	st.Show(Toast{ID: "a", Title: "Saved", Duration: -1})
+	r := surftest.Start(t, surf.New("toast", View(st, Props{}), ""), surftest.Feedback())
+	r.Release("#toast-1", hotty.Vec2{X: 200}, hotty.Vec2{X: 1}, "right")
+	if h := r.HTML(); !strings.Contains(h, `data-gone="right"`) || !strings.Contains(h, `aria-hidden="true"`) {
+		t.Fatalf("markup %s", h)
+	}
+}

@@ -53,7 +53,7 @@ func TestWheelEnd(t *testing.T) {
 		fmt.Fprintf(w, `<div data-wheel="move" data-release="dismiss(x 40%%)"%s></div>`, on("toast", surf.Wheel(func(e surf.WheelEvent) { heard = append(heard, e) })))
 	})
 	r := surftest.Start(t, surf.New("t", v, ""))
-	r.WheelMove("#toast", hotty.Wheel{DX: 80, Precise: true}, hotty.Vec2{X: 30, Y: 12}, 0)
+	r.WheelMove("#toast", 80, 0, hotty.Vec2{X: 30, Y: 12}, 0)
 	r.WheelEnd("#toast", hotty.Vec2{X: -160}, "left")
 	if len(heard) != 2 || heard[0].End || heard[0].Offset == nil || *heard[0].Offset != (hotty.Vec2{X: 30, Y: 12}) ||
 		!heard[1].End || heard[1].Translation == nil || heard[1].Translation.X != -160 || heard[1].To != "left" {

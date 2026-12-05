@@ -226,3 +226,34 @@ func TestFeedbackChild(t *testing.T) {
 		t.Fatalf("the middle button dragged %q, want pad", middle)
 	}
 }
+
+// With RightButton, the right button's drags are the tool's on a layer
+// around the tool's, which has no ink: the host draws none for an eraser.
+func TestFeedbackEraserHasNoInk(t *testing.T) {
+	b, _ := fb(t, canvas.Props{RightButton: true, Ink: "3px red"})
+	if on := b.toolAttr("data-on"); on != "drag" {
+		t.Fatalf("the tool's data-on %q", on)
+	}
+	if _, inked := b.h.Surface("t").Attr("pad-tool", "data-ink"); !inked {
+		t.Fatal("the tool has no data-ink")
+	}
+	erase := func(k string) string { v, _ := b.h.Surface("t").Attr("pad-erase", k); return v }
+	if on := erase("data-on"); on != "drag rightbutton" {
+		t.Fatalf("the eraser's data-on %q", on)
+	}
+	if _, inked := b.h.Surface("t").Attr("pad-erase", "data-ink"); inked {
+		t.Fatal("the eraser has data-ink")
+	}
+	b.do(b.h.DragStartButton("t", "pad-tool", hotty.ButtonSecondary, 1, 1), b.h.DragEnd("pad-tool", 1, 1))
+	b.want("finger=-1 mouse button=2 start=true end=false discard=false at=0,0",
+		"finger=-1 mouse button=2 start=false end=true discard=false at=0,0")
+	var target string
+	for _, e := range b.h.Events() {
+		if e.Kind == hotty.EventDragStart {
+			target = e.Target
+		}
+	}
+	if target != "pad-erase" {
+		t.Fatalf("the right button dragged %q", target)
+	}
+}

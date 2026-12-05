@@ -2265,19 +2265,32 @@ moves. A component's Register makes them not inherit (internal/host), and
 the component pulls them with `inherit` into one child, so a frame
 restyles that child and nothing under it.
 
+GestureEvent declares its fields where it embedded hotty.Gesture, and the
+rotation is Rotation, hotty 0.12's name: a program that read Angle, or
+the embedded Gesture, is changed with it (a break, below 1.0).
+
+The flag is a context value, read through rt.Value as a compiled
+instance's other dependencies are, so a compiled toast, board, sheet or
+canvas renders again when a caps change turns the feature on or off.
+
 - toast: a toast swiped away on the host (`dismiss(x 40%)`, and the
-  wheel across), closing through OnClose; swipe, its own component in the
-  spike, is gone.
+  wheel across), closing through OnClose; one that closes itself stays
+  off the side it was thrown to while it fades.
 - bottomsheet: the sheet's detents as `snap(y --bottomsheet-offset: …)`,
-  with aim lighting the one a pull would settle on.
+  with aim lighting the one a pull would settle on. Its handle is a
+  slider the keys move between the detents.
 - board: shapes on a grid (`grid(n)`). The program snaps the
   translation, not the absolute place, so a shape off the grid moves by
-  whole steps as the host showed it.
+  whole steps as the host showed it. The arrows move the shape that has
+  the keyboard, and the board measures itself.
+- In cells, where nothing is moved, the board is a list of its shapes
+  and the sheet a block under its handle's line, and the canvas a line
+  saying its zoom.
 - canvas: the host pans it with a coast, pinches it within data-zoom's
   bounds to its snaps, and scrolls it with the wheel; the canvas commits
-  where it was left. The viewport of the spike is in it (tiles, the
-  overscan's sentinels, Region), so that an app has one component for a
-  whiteboard and a map. The tool's drags are on a layer of their own,
+  where it was left. It tiles the world too (tiles, the overscan's
+  sentinels, Region), so that an app has one component for a whiteboard
+  and a map. The tool's drags are on a layer of their own,
   with the host's ink; the other buttons, the menu and the hover stay on
   the canvas, so they reach it over the app's own draggable children.
   0.11's SVG under the children is a div: the children are the world's,
