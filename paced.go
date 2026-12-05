@@ -27,10 +27,12 @@ func pacedKind(k string) bool {
 }
 
 // Events gives the surface every event the driver read from the host in
-// one go, oldest first. The handlers of a run of held kinds (a drag's
-// moves, a wheel, a move, an input) run one after another and the surface
-// renders once after them; any other event first sends what the run
-// changed, then runs as Event runs it. Event is Events of one.
+// one go, oldest first. Every handler runs, one after another, and the
+// surface renders once after them all: the driver stamps whatever the
+// surface writes with the count of every event it read (hotty.Acks), so
+// a send between two of them would answer the later ones with the
+// earlier ones' document, and a host would end a release's hold on it
+// (SPEC §9.11). Event is Events of one.
 func (s *Surface) Events(es []hotty.Event) error {
 	err := s.events(es)
 	s.leave()
@@ -44,24 +46,23 @@ func (s *Surface) events(es []hotty.Event) error {
 	if tracing() {
 		defer s.traceRound(es, time.Now(), monoNow(), s.rounds)
 	}
+	if err := s.hold(es); err != nil {
+		return err
+	}
+	return s.flushHeld()
+}
+
+// hold runs every event's handlers with the surface's sends held; a
+// handler's panic leaves it sending again.
+func (s *Surface) hold(es []hotty.Event) error {
+	s.holding = true
+	defer func() { s.holding = false }()
 	for _, e := range es {
-		if pacedKind(e.Kind) {
-			s.holding = true
-			err := s.event(e)
-			s.holding = false
-			if err != nil {
-				return err
-			}
-			continue
-		}
-		if err := s.flushHeld(); err != nil {
-			return err
-		}
 		if err := s.event(e); err != nil {
 			return err
 		}
 	}
-	return s.flushHeld()
+	return nil
 }
 
 // flushHeld sends what a run of paced events changed, once.

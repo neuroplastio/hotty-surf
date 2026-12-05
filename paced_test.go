@@ -165,9 +165,10 @@ func TestPacedRound(t *testing.T) {
 	}
 }
 
-// TestPacedRun: a read of several held events renders once after them,
-// and a discrete event among them first sends what the run before it
-// changed.
+// TestPacedRun: a read of several events renders once after them all,
+// a discrete event among them included: what the surface writes answers
+// every event read (hotty.Acks), so a delta sent before the click would
+// answer the click with the drag's document.
 func TestPacedRun(t *testing.T) {
 	x := 0
 	v := view(func(ctx context.Context, w io.Writer, on func(string, ...surf.Handler) string) {
@@ -197,8 +198,8 @@ func TestPacedRun(t *testing.T) {
 	if err := p.s.Events([]hotty.Event{drag(7), {Kind: hotty.EventClick, Surface: "t", Target: "btn"}}); err != nil {
 		t.Fatal(err)
 	}
-	if len(p.writes) != 2 || p.writes[0] == p.writes[1] || x != -1 {
-		t.Fatalf("drag then click wrote %q: want the drag's delta, then the click's", p.writes)
+	if len(p.writes) != 1 || !strings.Contains(p.writes[0], "a=delta") || x != -1 {
+		t.Fatalf("drag then click wrote %q: want one delta, with the click's", p.writes)
 	}
 }
 
