@@ -122,9 +122,11 @@ func host(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan 
 				return nil
 			}
 			// The surface is paced (SPEC §9.10): every event that has come
-			// in is read together, rendered once and answered once. Term
-			// counted them as it handed them out, so what the surface
-			// sends answers them; if it sends nothing, Ready does.
+			// in is read together, rendered once and answered once. Each is
+			// counted as it is taken here (Took), so what the surface sends
+			// answers them, and nothing Update sent before did; if it sends
+			// nothing, Ready does.
+			t.Took(ev)
 			batch = batch[:0]
 			for ev != nil {
 				m, isMsg := ev.(hottyterm.Message)
@@ -143,6 +145,7 @@ func host(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan 
 				select {
 				case next, more := <-events:
 					if more {
+						t.Took(next)
 						ev = next
 					}
 				default:
@@ -227,6 +230,7 @@ func inCells(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-ch
 			if !ok {
 				return nil
 			}
+			t.Took(ev)
 			switch ev := ev.(type) {
 			case uv.ForegroundColorEvent:
 				c.pal.Fg = ev.Color

@@ -221,6 +221,7 @@ func (h *host) run(ctx context.Context, ran <-chan error) error {
 			if !ok {
 				return nil
 			}
+			h.t.Took(ev)
 			if quit, err := h.input(ev); quit || err != nil {
 				return err
 			}
