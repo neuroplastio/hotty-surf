@@ -14,9 +14,9 @@ require (
 	charm.land/bubbletea/v2 v2.0.8
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/a-h/templ v0.3.1118
-	neuroplast.io/hotty-go v0.12.0
-	neuroplast.io/hotty-go/hottytea v0.12.0
-	neuroplast.io/hotty-go/hottytest v0.12.0
+	neuroplast.io/hotty-go v0.12.1
+	neuroplast.io/hotty-go/hottytea v0.12.1
+	neuroplast.io/hotty-go/hottytest v0.12.1
 	neuroplast.io/hotty-surf v0.6.4-0.20261119210853-f9479b9b8b77
 )
 
@@ -39,7 +39,7 @@ require (
 	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
-	neuroplast.io/hotty-go/hottyedit v0.12.0 // indirect
-	neuroplast.io/hotty-go/hottyterm v0.12.0 // indirect
+	neuroplast.io/hotty-go/hottyedit v0.12.1 // indirect
+	neuroplast.io/hotty-go/hottyterm v0.12.1 // indirect
 	neuroplast.io/myelin/myelinkey v0.2.0 // indirect
 )

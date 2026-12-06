@@ -908,3 +908,4 @@ On a host with the feature `feedback` (SPEC §9.11) the host moves what is dragg
 - `canvas.State.Size`: the box the canvas measured, in CSS pixels, for an app that fits its drawing to it.
 - `canvas.State.HostMoves`: whether the host moves what is dragged, for the app's own children of the world, which choose their data-release by it.
 - `bottomsheet/story.Register`, `board/story.Register`: their stories, each component's as canvas/story's is; the canvas's gains canvas/map, tiles and a pin dragged on the host.
+- `surf.Surface.Unchanged`: a handler that changed nothing a render would show says so, and the event goes unrendered; the canvas calls it for moves the host already shows (a pan, a pinch, a held wheel), so the program does not render once per step of a move it only commits at the end.

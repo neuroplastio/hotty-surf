@@ -54,6 +54,7 @@ pkg neuroplast.io/hotty-surf, method (*Surface) Overlays() []string
 pkg neuroplast.io/hotty-surf, method (*Surface) OwnKeys() []string
 pkg neuroplast.io/hotty-surf, method (*Surface) Pending() <-chan struct{}
 pkg neuroplast.io/hotty-surf, method (*Surface) Resources(func(context.Context, string) (Resource, error))
+pkg neuroplast.io/hotty-surf, method (*Surface) Unchanged()
 pkg neuroplast.io/hotty-surf, method (*Surface) Update() error
 pkg neuroplast.io/hotty-surf, type AimEvent struct
 pkg neuroplast.io/hotty-surf, type AimEvent struct, ID string
