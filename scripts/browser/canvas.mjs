@@ -58,8 +58,49 @@ for (const name of names) {
     await check("commit", [110, 40, 60, 30]);
     await page.locator("#item").evaluate((el) => el.style.setProperty("--hotty-translate-x", "5"));
     await check("independent child drag", [125, 40, 60, 30]);
+    if (name === "chromium") await checkStyleWork(page, board);
     console.log("ok: canvas feedback in " + name);
   } finally {
     await browser.close();
   }
+}
+
+// Count elements in a style update, independent of CPU speed. In Chromium
+// an ordinary inherited variable can invalidate the entire SVG drawing,
+// even when reset on the direct child of the world.
+async function checkStyleWork(page, board) {
+  await page.locator(".canvas-tiles").evaluate((tiles) => {
+    tiles.insertAdjacentHTML("beforeend", '<svg width="100" height="100">' +
+      '<g><path d="M0 0 L10 10"/></g>'.repeat(500) + '</svg>');
+    tiles.getBoundingClientRect();
+  });
+  const session = await page.context().newCDPSession(page);
+  const counts = [];
+  session.on("Tracing.dataCollected", ({ value }) => {
+    for (const event of value) {
+      if (event.name === "UpdateLayoutTree" && event.args.elementCount != null) {
+        counts.push(event.args.elementCount);
+      }
+    }
+  });
+  const complete = new Promise((resolve) => session.once("Tracing.tracingComplete", resolve));
+  await session.send("Tracing.start", { categories: "devtools.timeline", transferMode: "ReportEvents" });
+  await board.evaluate((b) => {
+    const item = b.querySelector("#item");
+    for (let i = 1; i <= 8; i++) {
+      b.style.setProperty("--hotty-translate-x", String(i), "important");
+      b.style.setProperty("--hotty-translate-y", String(-i), "important");
+      if (i > 4) {
+        b.style.setProperty("--hotty-scale", String(1 + i / 10), "important");
+        b.style.setProperty("--hotty-origin-x", "60", "important");
+        b.style.setProperty("--hotty-origin-y", "50", "important");
+      }
+      item.getBoundingClientRect();
+    }
+  });
+  await session.send("Tracing.end");
+  await complete;
+  await session.detach();
+  assert.ok(counts.length >= 8, "missing Chromium style updates");
+  assert.ok(Math.max(...counts) < 50, "canvas restyled the drawing: " + counts.join(", "));
 }

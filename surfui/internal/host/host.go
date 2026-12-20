@@ -16,9 +16,9 @@ var css string
 // CSS registers the properties a host writes on an element it moves
 // (--hotty-translate-x/-y, --hotty-scale, --hotty-rotate,
 // --hotty-origin-x/-y) not to inherit, so a frame restyles only the
-// element they are set on and what pulls them. To move a child, read
-// the properties on that element and pass ordinary custom properties to
-// the child. Explicit inherit can leave the child's style stale in WebKit.
+// element they are set on and what pulls them. A child can use explicit
+// inherit to limit restyling. WebKit can leave the child's transform
+// stale in that case. See canvas.css for the workaround.
 func CSS() string { return css }
 
 // Register registers CSS with r, once however many components register
