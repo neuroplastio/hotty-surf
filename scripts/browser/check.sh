@@ -12,6 +12,8 @@ NODE=${NODE:-node}
 out="$root/.shots/browser"
 rm -rf "$out"
 mkdir -p "$out"
+# Also check canvas feedback in WebKit and Firefox when installed.
+$NODE "$root/scripts/browser/canvas.mjs"
 cd "$root"
 $GO build -o bin/hotty-surf ./cmd/hotty-surf
 
