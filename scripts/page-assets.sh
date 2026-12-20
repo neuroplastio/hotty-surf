@@ -2,7 +2,7 @@
 # The terminal hotty-surf's page runs an app in (build -wasm, serve):
 # xterm.js, its fit addon and xterm-addon-hotty, as their npm packages
 # ship them, checked against the integrity npm records, into
-# internal/page/assets. Run it to bump a version; the files are committed,
+# internal/dev/page/assets. Run it to bump a version; the files are committed,
 # since the command embeds them.
 #
 #   sh scripts/page-assets.sh
@@ -11,9 +11,9 @@ set -eu
 # name version integrity (npm's sha512) and the files taken from package/
 XTERM="@xterm/xterm 6.1.0-beta.304 sha512-Wq9d4qFYslYQBIan+riXotdyurtREc6v+HWdAwV6Y2JSDI9eJ1dkWm/fzYb2rCGgGnM3baiYuSK4Z6OLNKLzDw=="
 FIT="@xterm/addon-fit 0.12.0-beta.301 sha512-MukRyJLAFQrW/++aM209jBZ8G9J/Ioe4SGS6c3ba87v+zYuX/I66JrDB7sVfykQ9t7DlT+c1MWl1jTlX2kyx1w=="
-HOTTY="@neuroplastio/xterm-addon-hotty 0.8.0 sha512-MPodAk9s/Rz9cPkK9mGpH33jTXBjOAu+aklbI+AL5gtVFj2dMBCQ7Lx7ZYtOG/zEjN/FuHs6hrOLHEYruepQ4g=="
+HOTTY="@neuroplastio/xterm-addon-hotty 0.13.0 sha512-PDyga22J95SS+ouVdSoN9mUdMLZpAMxCq34EbjH4ovmM4Uyr6Jp9SANP2qqWQkNp6pSLTVzv5BwXtIMHBJYrVw=="
 
-out=$(cd "$(dirname "$0")/.." && pwd)/internal/page/assets
+out=$(cd "$(dirname "$0")/.." && pwd)/internal/dev/page/assets
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 

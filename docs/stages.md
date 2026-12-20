@@ -89,11 +89,24 @@ keeps a history: nothing of it is sent to the terminal, and the app's own
 state is the only record. `Stage.Visit` takes the app to a place, through the
 function `OnVisit` set, and is no navigation itself.
 
-Built for js/wasm, `RunStage` gives them to the page:
+The standalone page from `hotty-surf build -wasm` keeps visits in browser
+history. Give every scene a nonempty `Place` and register `OnVisit` so the
+app can restore it. The page records the starting scene on the first move.
+Back and Forward call `Visit` without adding another entry. The live reload
+page uses the ordinary surface fallback.
+
+For a custom js/wasm page, `RunStage` calls `hottySurf.navigated` after an
+action and installs `hottySurf.visit` to restore the app. For example, a page
+starting at Inbox can keep its own state alongside the visit.
 
 ```js
-hottySurf.navigated = (to, from, action) => history.pushState(to, "");
-addEventListener("popstate", (e) => hottySurf.visit(e.state));
+history.replaceState({ ...history.state, panes: "inbox" }, "");
+hottySurf.navigated = (to, from, action) => {
+  history.pushState({ ...history.state, panes: to }, "");
+};
+addEventListener("popstate", (e) => {
+  if (typeof e.state?.panes === "string") hottySurf.visit(e.state.panes);
+});
 ```
 
 ## Without motion

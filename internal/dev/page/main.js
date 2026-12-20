@@ -47,6 +47,28 @@ const glue = {
   caps: { v: hotty.version, mod: mac ? "super" : "ctrl" },
 };
 globalThis.hottySurf = glue;
+
+// A standalone page owns its history. Seed the current entry on the first
+// move so Back also reaches the starting scene. Visit does not echo as a
+// navigation, so traversing the stack leaves Forward intact.
+if (!dev) {
+  glue.navigated = (to, from) => {
+    if (!from || !to) return;
+    try {
+      if (history.state?.hottySurf !== from) {
+        history.replaceState({ ...history.state, hottySurf: from }, "");
+      }
+      history.pushState({ ...history.state, hottySurf: to }, "");
+    } catch (e) {
+      // A sandboxed page or a browser rate limit can deny a write.
+      console.warn("hotty-surf history", e);
+    }
+  };
+  addEventListener("popstate", (e) => {
+    const place = e.state?.hottySurf;
+    if (alive.ok && typeof place === "string") glue.visit?.(place);
+  });
+}
 const encoder = new TextEncoder();
 // alive is the running app's: what it set on glue, and its wire, are called
 // only while it runs. An app that exited (a dev build handing over) is
