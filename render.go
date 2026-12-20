@@ -76,6 +76,7 @@ func init() {
 	}
 	rt.Peek.Checking = func(s any) bool { return s.(*Surface).c.check }
 	rt.Peek.KeepFaults = func(s any) { s.(*Surface).keepFaults = true }
+	rt.Peek.Woken = func(s any, fn func()) { s.(*Surface).woken = fn }
 	rt.Peek.Unpaced = func(s any, unpaced bool) { s.(*Surface).unpaced = unpaced }
 	rt.Peek.Instances = func(s any) []string { return s.(*Surface).instancesOf() }
 	rt.Peek.Fills = func(s any) (int, int) { c := &s.(*Surface).c; return c.fills, c.keyed }

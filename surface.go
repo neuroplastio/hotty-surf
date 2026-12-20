@@ -45,6 +45,9 @@ type Surface struct {
 	mu      sync.Mutex
 	queue   []func()
 	pending chan struct{}
+	// woken hears Pending's every wake too (rt.Peek.Woken): a stage's, which
+	// shows the surface as one of its sources.
+	woken func()
 
 	out      io.Writer
 	platform hotty.Platform

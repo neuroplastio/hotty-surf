@@ -357,6 +357,7 @@ func TestCanvasPrecise(t *testing.T) {
 		var got []canvas.Point
 		for _, p := range d.Points {
 			p.X, p.Y = math.Round(p.X*100)/100, math.Round(p.Y*100)/100
+			p.Ink = 0 // TestFeedbackInkVaries has it
 			got = append(got, p)
 		}
 		pts = append(pts, got)

@@ -15,13 +15,15 @@ import (
 	"neuroplast.io/hotty-surf"
 	"neuroplast.io/hotty-surf/internal/core/input"
 	"neuroplast.io/hotty-surf/internal/core/rt"
+	"neuroplast.io/hotty-surf/surfstage"
 	"neuroplast.io/hotty-surf/surfui"
 )
 
 // app runs s in the process's terminal: on the alternate screen, as a
 // surface over all of it when the terminal is a hotty host, in cells when
-// it isn't.
-func app(ctx context.Context, s *surf.Surface) error {
+// it isn't. With st, whose surface s then is, a host that moves stages shows
+// the stage.
+func app(ctx context.Context, s *surf.Surface, st *surfstage.Stage) error {
 	driverDone := driverStarted(s)
 	defer driverDone()
 	t, err := hottyterm.Open(s.Name())
@@ -46,6 +48,12 @@ func app(ctx context.Context, s *surf.Surface) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if native {
+		if st != nil && st.Attach(commands{t}, t.Caps()) {
+			quit, err := stage(ctx, t, st, winch)
+			if quit || err != nil {
+				return err
+			}
+		}
 		return host(ctx, t, s, winch)
 	}
 	surfui.SetKittyDefault(t.KittyGraphics(ctx))
@@ -184,6 +192,55 @@ func host(ctx context.Context, t *hottyterm.Term, s *surf.Surface, winch <-chan 
 			}
 		}
 	}
+}
+
+// stage shows st on a hotty host that moves stages. quit is false when the
+// host stopped moving them, and the app goes on as an ordinary surface.
+func stage(ctx context.Context, t *hottyterm.Term, st *surfstage.Stage, winch <-chan os.Signal) (quit bool, err error) {
+	resize := func() error { z := t.Size(); return st.Resize(z.Cols, z.Rows) }
+	if err := resize(); err != nil {
+		return true, err
+	}
+	defer func() {
+		st.Close()
+		t.Fence(context.Background())
+	}()
+	events := t.Events(ctx)
+	for st.Moves() {
+		var err error
+		select {
+		case <-ctx.Done():
+			return true, nil
+		case <-st.Pending():
+			err = st.Update()
+		case <-winch:
+			err = resize()
+		case ev, ok := <-events:
+			if !ok {
+				return true, nil
+			}
+			t.Took(ev)
+			switch ev := ev.(type) {
+			case hottyterm.Message:
+				if e, ok := hotty.EventOf(ev.Message); ok {
+					err = st.Event(e)
+				} else if r, ok := hotty.ReplyOf(ev.Message); ok {
+					err = st.Reply(r)
+				}
+			case uv.KeyPressEvent:
+				if k := hottyterm.KeyName(uv.Key(ev)); k != "" {
+					var taken bool
+					if taken, err = st.Key(k); err == nil && !taken && quits(k) {
+						return true, nil
+					}
+				}
+			}
+		}
+		if err != nil {
+			return true, err
+		}
+	}
+	return false, nil
 }
 
 // inCells draws s in character cells (package cells), on a terminal that

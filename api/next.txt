@@ -135,6 +135,7 @@ pkg neuroplast.io/hotty-surf, type WheelEvent struct, To string
 pkg neuroplast.io/hotty-surf, type WheelEvent struct, Translation *hotty.Vec2
 pkg neuroplast.io/hotty-surf, type WheelEvent struct, embedded hotty.Wheel
 pkg neuroplast.io/hotty-surf/surfapp, func Run(context.Context, *surf.Surface) error
+pkg neuroplast.io/hotty-surf/surfapp, func RunStage(context.Context, *surfstage.Stage) error
 pkg neuroplast.io/hotty-surf/surfdev, func Keep[T any, P interface{*T; msgp.Encodable; msgp.Decodable}](func() P, func(P))
 pkg neuroplast.io/hotty-surf/surfdev, func Placed(*surf.Surface, int, int)
 pkg neuroplast.io/hotty-surf/surfdev, func Serve(context.Context, io.ReadWriter, string) error
@@ -194,6 +195,95 @@ pkg neuroplast.io/hotty-surf/surfmd, type Props struct
 pkg neuroplast.io/hotty-surf/surfmd, type Props struct, Attrs templ.Attributes
 pkg neuroplast.io/hotty-surf/surfmd, type Props struct, Class string
 pkg neuroplast.io/hotty-surf/surfmd, type Props struct, Image func(string) (Image, bool)
+pkg neuroplast.io/hotty-surf/surfstage, func New(string, string, func(Frame) Scene) *Stage
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Attach(io.Writer, hotty.Caps) bool
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Close() error
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Do(func())
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Event(hotty.Event) error
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Key(string) (bool, error)
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Moves() bool
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Name() string
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) OnNavigate(func(Navigation))
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) OnVisit(func(string) bool)
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Pending() <-chan struct{}
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Print(string)
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Reply(hotty.Reply) error
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Resize(int, int) error
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Surface() *surf.Surface
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Update() error
+pkg neuroplast.io/hotty-surf/surfstage, method (*Stage) Visit(string) (bool, error)
+pkg neuroplast.io/hotty-surf/surfstage, method (Frame) Rect(int, int, int, int) hotty.Rect
+pkg neuroplast.io/hotty-surf/surfstage, type Action struct
+pkg neuroplast.io/hotty-surf/surfstage, type Action struct, Do func(Taken)
+pkg neuroplast.io/hotty-surf/surfstage, type Action struct, Keys []string
+pkg neuroplast.io/hotty-surf/surfstage, type Action struct, Label string
+pkg neuroplast.io/hotty-surf/surfstage, type Action struct, Name string
+pkg neuroplast.io/hotty-surf/surfstage, type Action struct, To *Pose
+pkg neuroplast.io/hotty-surf/surfstage, type Frame struct
+pkg neuroplast.io/hotty-surf/surfstage, type Frame struct, Cell hotty.Size
+pkg neuroplast.io/hotty-surf/surfstage, type Frame struct, Cols int
+pkg neuroplast.io/hotty-surf/surfstage, type Frame struct, H float64
+pkg neuroplast.io/hotty-surf/surfstage, type Frame struct, Live bool
+pkg neuroplast.io/hotty-surf/surfstage, type Frame struct, Moves bool
+pkg neuroplast.io/hotty-surf/surfstage, type Frame struct, Rows int
+pkg neuroplast.io/hotty-surf/surfstage, type Frame struct, W float64
+pkg neuroplast.io/hotty-surf/surfstage, type Grid struct
+pkg neuroplast.io/hotty-surf/surfstage, type Grid struct, Col int
+pkg neuroplast.io/hotty-surf/surfstage, type Grid struct, Cols int
+pkg neuroplast.io/hotty-surf/surfstage, type Grid struct, Name string
+pkg neuroplast.io/hotty-surf/surfstage, type Grid struct, Paint func() string
+pkg neuroplast.io/hotty-surf/surfstage, type Grid struct, Row int
+pkg neuroplast.io/hotty-surf/surfstage, type Grid struct, Rows int
+pkg neuroplast.io/hotty-surf/surfstage, type Hit struct
+pkg neuroplast.io/hotty-surf/surfstage, type Hit struct, Down *Action
+pkg neuroplast.io/hotty-surf/surfstage, type Hit struct, Left *Action
+pkg neuroplast.io/hotty-surf/surfstage, type Hit struct, Reorder *Action
+pkg neuroplast.io/hotty-surf/surfstage, type Hit struct, Resize *Resize
+pkg neuroplast.io/hotty-surf/surfstage, type Hit struct, Right *Action
+pkg neuroplast.io/hotty-surf/surfstage, type Hit struct, Tap *Action
+pkg neuroplast.io/hotty-surf/surfstage, type Hit struct, Tip []View
+pkg neuroplast.io/hotty-surf/surfstage, type Hit struct, Up *Action
+pkg neuroplast.io/hotty-surf/surfstage, type Navigation struct
+pkg neuroplast.io/hotty-surf/surfstage, type Navigation struct, Action string
+pkg neuroplast.io/hotty-surf/surfstage, type Navigation struct, From string
+pkg neuroplast.io/hotty-surf/surfstage, type Navigation struct, To string
+pkg neuroplast.io/hotty-surf/surfstage, type Pose struct
+pkg neuroplast.io/hotty-surf/surfstage, type Pose struct, Camera *hotty.Camera
+pkg neuroplast.io/hotty-surf/surfstage, type Pose struct, Distance float64
+pkg neuroplast.io/hotty-surf/surfstage, type Pose struct, Shift hotty.Vec2
+pkg neuroplast.io/hotty-surf/surfstage, type Pose struct, Threshold float64
+pkg neuroplast.io/hotty-surf/surfstage, type Pose struct, Views []View
+pkg neuroplast.io/hotty-surf/surfstage, type Resize struct
+pkg neuroplast.io/hotty-surf/surfstage, type Resize struct, Do func(Taken)
+pkg neuroplast.io/hotty-surf/surfstage, type Resize struct, Less *Pose
+pkg neuroplast.io/hotty-surf/surfstage, type Resize struct, More *Pose
+pkg neuroplast.io/hotty-surf/surfstage, type Resize struct, Name string
+pkg neuroplast.io/hotty-surf/surfstage, type Scene struct
+pkg neuroplast.io/hotty-surf/surfstage, type Scene struct, Ease time.Duration
+pkg neuroplast.io/hotty-surf/surfstage, type Scene struct, Keys []*Action
+pkg neuroplast.io/hotty-surf/surfstage, type Scene struct, Place string
+pkg neuroplast.io/hotty-surf/surfstage, type Scene struct, Reveal *Action
+pkg neuroplast.io/hotty-surf/surfstage, type Scene struct, embedded Pose
+pkg neuroplast.io/hotty-surf/surfstage, type Source struct
+pkg neuroplast.io/hotty-surf/surfstage, type Source struct, H float64
+pkg neuroplast.io/hotty-surf/surfstage, type Source struct, Name string
+pkg neuroplast.io/hotty-surf/surfstage, type Source struct, View templ.Component
+pkg neuroplast.io/hotty-surf/surfstage, type Source struct, W float64
+pkg neuroplast.io/hotty-surf/surfstage, type Stage struct
+pkg neuroplast.io/hotty-surf/surfstage, type Taken struct
+pkg neuroplast.io/hotty-surf/surfstage, type Taken struct, Drop string
+pkg neuroplast.io/hotty-surf/surfstage, type Taken struct, Key string
+pkg neuroplast.io/hotty-surf/surfstage, type Taken struct, Travel hotty.Vec2
+pkg neuroplast.io/hotty-surf/surfstage, type View struct
+pkg neuroplast.io/hotty-surf/surfstage, type View struct, At hotty.Rect
+pkg neuroplast.io/hotty-surf/surfstage, type View struct, Clip *hotty.Rect
+pkg neuroplast.io/hotty-surf/surfstage, type View struct, Fade float64
+pkg neuroplast.io/hotty-surf/surfstage, type View struct, Grid *Grid
+pkg neuroplast.io/hotty-surf/surfstage, type View struct, Hit *Hit
+pkg neuroplast.io/hotty-surf/surfstage, type View struct, ID string
+pkg neuroplast.io/hotty-surf/surfstage, type View struct, Scroll string
+pkg neuroplast.io/hotty-surf/surfstage, type View struct, Source Source
+pkg neuroplast.io/hotty-surf/surfstage, type View struct, World bool
 pkg neuroplast.io/hotty-surf/surftea, func New(*surf.Surface, *hottytea.Session) *Host
 pkg neuroplast.io/hotty-surf/surftea, method (*Host) Blur()
 pkg neuroplast.io/hotty-surf/surftea, method (*Host) Cells() string
@@ -206,8 +296,10 @@ pkg neuroplast.io/hotty-surf/surftea, method (*Host) Update(tea.Msg) (tea.Msg, t
 pkg neuroplast.io/hotty-surf/surftea, type Host struct
 pkg neuroplast.io/hotty-surf/surftest, func Feedback() Option
 pkg neuroplast.io/hotty-surf/surftest, func Lint(testing.TB, string)
+pkg neuroplast.io/hotty-surf/surftest, func NoCells() Option
 pkg neuroplast.io/hotty-surf/surftest, func Size(int, int) Option
 pkg neuroplast.io/hotty-surf/surftest, func Start(testing.TB, *surf.Surface, ...Option) *Rig
+pkg neuroplast.io/hotty-surf/surftest, func StartStage(testing.TB, *surfstage.Stage, ...Option) *StageRig
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Aim(string, string)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) AuxClick(string, int)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Checked(string) bool
@@ -237,6 +329,17 @@ pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Value(string) string
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) Wheel(string, float64, float64)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) WheelEnd(string, hotty.Vec2, string)
 pkg neuroplast.io/hotty-surf/surftest, method (*Rig) WheelMove(string, float64, float64, hotty.Vec2, int)
+pkg neuroplast.io/hotty-surf/surftest, method (*StageRig) Camera(hotty.Camera)
+pkg neuroplast.io/hotty-surf/surftest, method (*StageRig) Drag(string, hotty.Vec2, string) string
+pkg neuroplast.io/hotty-surf/surftest, method (*StageRig) Find(string, string) []*html.Node
+pkg neuroplast.io/hotty-surf/surftest, method (*StageRig) Key(string) bool
+pkg neuroplast.io/hotty-surf/surftest, method (*StageRig) Plan() hotty.MotionPlan
+pkg neuroplast.io/hotty-surf/surftest, method (*StageRig) Resize(int, int)
+pkg neuroplast.io/hotty-surf/surftest, method (*StageRig) Reveal()
+pkg neuroplast.io/hotty-surf/surftest, method (*StageRig) Tap(string)
+pkg neuroplast.io/hotty-surf/surftest, method (*StageRig) Text() string
+pkg neuroplast.io/hotty-surf/surftest, method (*StageRig) Update()
+pkg neuroplast.io/hotty-surf/surftest, method (*StageRig) Visit(string) bool
 pkg neuroplast.io/hotty-surf/surftest, type Option struct
 pkg neuroplast.io/hotty-surf/surftest, type Resource struct
 pkg neuroplast.io/hotty-surf/surftest, type Resource struct, ID string
@@ -244,6 +347,7 @@ pkg neuroplast.io/hotty-surf/surftest, type Resource struct, Sent int
 pkg neuroplast.io/hotty-surf/surftest, type Resource struct, Size int
 pkg neuroplast.io/hotty-surf/surftest, type Resource struct, Type string
 pkg neuroplast.io/hotty-surf/surftest, type Rig struct
+pkg neuroplast.io/hotty-surf/surftest, type StageRig struct
 pkg neuroplast.io/hotty-surf/surftui, const Bold Attr = 1
 pkg neuroplast.io/hotty-surf/surftui, const Dim Attr = 2
 pkg neuroplast.io/hotty-surf/surftui, const Italic Attr = 4
@@ -538,6 +642,7 @@ pkg neuroplast.io/hotty-surf/surfui/canvas, type Menu struct, Pointer string
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Menu struct, X float64
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Menu struct, Y float64
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Point struct
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Point struct, Ink float64
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Point struct, MS int
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Point struct, Pressure float64
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Point struct, X float64
@@ -551,6 +656,7 @@ pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, Draw func(Tile) t
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, Hand bool
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, ID string
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, Ink string
+pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, InkVaries bool
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, MaxZoom float64
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, MinZoom float64
 pkg neuroplast.io/hotty-surf/surfui/canvas, type Props struct, OnAuxClick func(surf.AuxEvent)

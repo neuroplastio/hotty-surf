@@ -101,7 +101,8 @@ On a host that moves the view (Local feedback, below), the host moves it
 as it moves any element with `data-wheel="move"`: a wheel's notches pan
 the canvas rather than zoom it, Shift with them pans it as it pans
 without, Ctrl with the wheel zooms about the pointer, and a touchpad
-moves it 1:1, `Sensitivity` ignored.
+moves it 1:1 unless the app sets `Sensitivity`, which hotty 0.13's host
+scrolls it by (`data-pan-gain`, 0.1 to 10); its pinch stays 1:1.
 
 - **Overriding:** `Props` sets the sensitivity, the zoom's bounds
   (`MinZoom`, `MaxZoom`), `Hand`, `RightButton`, and `DiscardCut`, how
@@ -109,6 +110,11 @@ moves it 1:1, `Sensitivity` ignored.
   `Discard` (400ms). The keys are the canvas's
   kit defaults: a `surfui.KeyScope` around it takes any of them first, and
   binds others (`{Key: "h", Name: "home", Run: a.view.Home}`).
+- **Ink:** `Ink` is the stroke the host draws under the tool until the app's
+  answer. With `InkVaries` a 0.13 host draws it as wide as a pen presses, or
+  as slow as a pointer without pressure moves; draw each of the drag's
+  `Points` its `Ink` times as wide (0.25 to 1) and the stroke stays as it
+  looked.
 - **The keyboard:** a press on the canvas gives it the keyboard
   (`tabindex="0"`), and from then on its keys are the surface's. An app
   whose keys come from the terminal binds them in a `surfui.KeyScope`

@@ -85,6 +85,7 @@ type Option struct {
 type config struct {
 	cols, rows int
 	feedback   bool
+	noCells    bool
 }
 
 // Size is the host's size in cells: 80×24 when not given.
@@ -524,21 +525,29 @@ func (r *Rig) Key(key string) (taken bool) {
 // Find is the elements of the host's document that match sel, in order.
 func (r *Rig) Find(sel string) []*html.Node {
 	r.t.Helper()
+	out, err := find(r.HTML(), sel)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return out
+}
+
+func find(doc, sel string) ([]*html.Node, error) {
 	m, err := parseSelector(sel)
 	if err != nil {
-		r.t.Fatal(err)
+		return nil, err
 	}
-	doc, err := html.Parse(strings.NewReader(r.HTML()))
+	root, err := html.Parse(strings.NewReader(doc))
 	if err != nil {
-		r.t.Fatal(err)
+		return nil, err
 	}
 	var out []*html.Node
-	walk(doc, func(n *html.Node) {
+	walk(root, func(n *html.Node) {
 		if m.match(n) {
 			out = append(out, n)
 		}
 	})
-	return out
+	return out, nil
 }
 
 // One is the one element matching sel. It fails the test if no element or

@@ -300,3 +300,56 @@ func TestFeedbackHandUnderRightButton(t *testing.T) {
 	b.camera(40, 30, 1)
 	b.want()
 }
+
+// A sensitivity the app gives scrolls the canvas on the host too, within
+// the host's bounds, and one left out scrolls it 1:1.
+func TestFeedbackGain(t *testing.T) {
+	for given, want := range map[float64]string{0: "", -1: "", 1.5: "1.5", 0.01: "0.1", 30: "10"} {
+		b, _ := fb(t, canvas.Props{Sensitivity: given})
+		if got := b.attr("data-pan-gain"); got != want {
+			t.Errorf("Sensitivity %g: data-pan-gain %q, want %q", given, got, want)
+		}
+		// The host reports what it moved, the gain in it.
+		b.event(hotty.Event{Kind: hotty.EventWheelEnd, Target: "pad", Translation: vec(-10, -5)})
+		b.camera(-10, -5, 1)
+	}
+	if b := start(t, canvas.Props{Sensitivity: 2}, hotty.Version); b.attr("data-pan-gain") != "" {
+		t.Error("a gain on a host that moves nothing")
+	}
+}
+
+// A varying stroke is the host's while it is drawn, and the app's points say
+// how wide it was at each: by the pressure, or the pointer's speed.
+func TestFeedbackInkVaries(t *testing.T) {
+	var ink []float64
+	b, _ := fb(t, canvas.Props{Ink: "4px red", InkVaries: true, Precise: true})
+	b.p.OnDrag = func(d canvas.Drag) {
+		for _, p := range d.Points {
+			ink = append(ink, math.Round(p.Ink*1000)/1000)
+		}
+	}
+	b.do(b.s.Update())
+	if got := b.toolAttr("data-ink"); got != "variable" {
+		t.Fatalf("data-ink %q", got)
+	}
+	at := func(x int) hotty.Drag { return hotty.Drag{X: x, Y: 0, HasX: true, HasY: true} }
+	stroke := func(d hotty.Drag) {
+		ink = nil
+		s := at(0)
+		b.event(hotty.Event{Kind: hotty.EventDragStart, Target: "pad-tool", Drag: &s})
+		b.event(hotty.Event{Kind: hotty.EventDrag, Target: "pad-tool", Drag: &d})
+		b.event(hotty.Event{Kind: hotty.EventDragEnd, Target: "pad-tool", Drag: &d})
+	}
+	d := at(60)
+	// 10px in 10ms, then no time at all, then 40px in 20ms.
+	d.Points = []hotty.Point{{X: 10, MS: 10}, {X: 20, MS: 10}, {X: 60, MS: 30}}
+	stroke(d)
+	if got, want := fmt.Sprint(ink[:3]), "[0.625 1 0.5]"; got != want {
+		t.Errorf("by speed %s, want %s", got, want)
+	}
+	d.Pressure = []float64{0, 0.5, 1.5}
+	stroke(d)
+	if got, want := fmt.Sprint(ink[:3]), "[0.25 0.625 1]"; got != want {
+		t.Errorf("by pressure %s, want %s", got, want)
+	}
+}

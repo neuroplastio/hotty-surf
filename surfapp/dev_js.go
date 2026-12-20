@@ -49,7 +49,7 @@ func inPage(ctx context.Context, s *surf.Surface) (bool, error) {
 	if err != nil {
 		return true, err
 	}
-	if err := app(ctx, s); err != nil {
+	if err := app(ctx, s, nil); err != nil {
 		// A crash: the reloader hears the wire close, with no goodbye.
 		return true, err
 	}

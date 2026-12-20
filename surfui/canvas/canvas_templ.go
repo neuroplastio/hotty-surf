@@ -69,7 +69,8 @@ type Props struct {
 	// which pans, and its pinch's zoom and the move of its centre. Fingers
 	// on a touchscreen stay under the fingers, whatever it is. 0 or less
 	// is 2; a toolbar offers 1, 1.5, 2 and 3. A host that moves the view
-	// moves it 1:1 and ignores it.
+	// moves it 1:1 where Sensitivity is 0; hotty 0.13's takes one given for
+	// the scroll, from 0.1 to 10 (data-pan-gain), and pinches 1:1.
 	Sensitivity float64
 	// MinZoom and MaxZoom bound the zoom; 0 is 0.1 and 8. Equal bounds fix
 	// the zoom (1 and 1: no zoom); a MaxZoom below MinZoom is the larger
@@ -112,6 +113,11 @@ type Props struct {
 	// tool while it draws, before the app's answer (data-ink): a width and
 	// a colour, as --hotty-ink takes them ("3px red"). "" draws none.
 	Ink string
+	// InkVaries has that stroke as wide as the pen presses or, for a
+	// pointer with no pressure, as slow as it moves, from a quarter of
+	// Ink's width to all of it (data-ink="variable", hotty 0.13): an app
+	// that keeps the stroke draws each Point Point.Ink times as wide.
+	InkVaries bool
 	// Hand makes the mouse's left button and one finger pan, a hand tool,
 	// where they are otherwise the app's tool. A pen is the tool either
 	// way where the program moves the view; on a host that moves it, Hand
@@ -228,6 +234,10 @@ type Point struct {
 	X, Y     float64
 	MS       int
 	Pressure float64
+	// Ink is how wide a varying stroke (Props.InkVaries) is there, as a
+	// part of its width, from 0.25 to 1: by the pressure, or by how fast
+	// the pointer came, in CSS pixels, where there is none.
+	Ink float64
 }
 
 // Camera is where the view is: the world's origin is at X, Y in the
@@ -399,6 +409,10 @@ type grip struct {
 	last  [2]float64 // where it was, in the canvas
 	began time.Time
 	d     Drag // its start, for the tool's calls after it
+	// ink and ms are the last sample's place in the canvas and its time,
+	// which the next one's width is by.
+	ink [2]float64
+	ms  int
 }
 
 // pinch is a gesture under way: the view at its start, and the fingers'
@@ -418,11 +432,15 @@ type view struct {
 	n    [2]int
 	// fb says the host moves the view itself (rt.Frame.Feedback).
 	fb bool
+	// gain is Props.Sensitivity as given, which a host that moves the view
+	// scrolls by; 0 leaves it 1:1.
+	gain float64
 }
 
 func newView(st *State, p Props) *view {
+	gain := p.Sensitivity
 	if p.Sensitivity <= 0 || math.IsNaN(p.Sensitivity) || math.IsInf(p.Sensitivity, 0) {
-		p.Sensitivity = defaultSensitivity
+		p.Sensitivity, gain = defaultSensitivity, 0
 	}
 	if !(p.MinZoom > 0) {
 		p.MinZoom = defaultMinZoom
@@ -434,7 +452,7 @@ func newView(st *State, p Props) *view {
 		p.DiscardCut = defaultDiscardCut
 	}
 	st.zmin, st.zmax = p.MinZoom, p.MaxZoom
-	return &view{st: st, p: p}
+	return &view{st: st, p: p, gain: gain}
 }
 
 // orDefault is v, d where v is 0, and none where it is below 0.
@@ -624,6 +642,9 @@ func (v *view) attrs(ctx context.Context) templ.Attributes {
 	if v.fb {
 		a["data-release"] = "coast"
 		a["data-wheel"] = "move hold"
+		if v.gain > 0 {
+			a["data-pan-gain"] = num(min(max(v.gain, 0.1), 10), 3)
+		}
 		a["data-zoom"] = v.zoomBounds()
 	}
 	// The camera's zoom, which the world scales by, and data-zoom's
@@ -642,6 +663,9 @@ func (v *view) toolAttrs(ctx context.Context) templ.Attributes {
 	}
 	if v.p.Ink != "" && !v.p.Hand {
 		a["data-ink"] = true
+		if v.p.InkVaries {
+			a["data-ink"] = "variable"
+		}
 		a["style"] = "--hotty-ink:" + v.p.Ink
 	}
 	return a
@@ -803,17 +827,17 @@ func (v *view) drag(d surf.DragEvent) {
 			} else if has {
 				g.last = s
 			}
-			v.end(key, g, d.Cut, d.Mods, v.points(d.Drag))
+			v.end(key, g, d.Cut, d.Mods, v.points(g, d.Drag))
 		}
 	case has:
 		if g := v.st.grips[key]; g != nil {
-			v.move(g, s, d.Mods, v.points(d.Drag))
+			v.move(g, s, d.Mods, v.points(g, d.Drag))
 		}
 	}
 }
 
 func (v *view) start(key int, d surf.DragEvent, s [2]float64) {
-	g := &grip{last: s, began: time.Now()}
+	g := &grip{last: s, ink: s, began: time.Now()}
 	switch {
 	case d.Button == hotty.ButtonMiddle:
 		g.do = doPan
@@ -847,17 +871,24 @@ func (v *view) move(g *grip, s [2]float64, mods int, pts []Point) {
 
 // points is a precise drag's moves in the drawing, in the state's buffer,
 // which the next call fills again.
-func (v *view) points(d hotty.Drag) []Point {
+func (v *view) points(g *grip, d hotty.Drag) []Point {
 	if len(d.Points) == 0 || v.n[0] == 0 {
 		return nil
 	}
 	v.st.pts = v.st.pts[:0]
 	for i, p := range d.Points {
 		q := Point{MS: p.MS}
-		q.X, q.Y = v.st.drawing(v.at(p.X, p.Y))
+		s := v.at(p.X, p.Y)
+		q.X, q.Y = v.st.drawing(s)
+		press := 1.0
 		if i < len(d.Pressure) {
 			q.Pressure = d.Pressure[i]
+			press = min(max(q.Pressure, 0), 1)
+		} else if ms := p.MS - g.ms; ms > 0 {
+			press = 1 / (1 + math.Hypot(s[0]-g.ink[0], s[1]-g.ink[1])/float64(ms))
 		}
+		q.Ink = 0.25 + 0.75*press
+		g.ink, g.ms = s, p.MS
 		v.st.pts = append(v.st.pts, q)
 	}
 	return v.st.pts
@@ -1183,7 +1214,7 @@ func canvasMarkup(v *view) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs("canvas " + v.zoom())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1099, Col: 31}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1130, Col: 31}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
@@ -1282,7 +1313,7 @@ func canvasMarkup(v *view) templ.Component {
 			var templ_7745c5c3_Var5 string
 			templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.worldStyle())
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1108, Col: 51}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1139, Col: 51}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 			if templ_7745c5c3_Err != nil {
@@ -1301,7 +1332,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var6 string
 					templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(tileID(v.p.ID, t)).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1112, Col: 34}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1143, Col: 34}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 					if templ_7745c5c3_Err != nil {
@@ -1314,7 +1345,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var7 string
 					templ_7745c5c3_Var7, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.st.cut.box(t))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1112, Col: 80}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1143, Col: 80}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 					if templ_7745c5c3_Err != nil {
@@ -1354,7 +1385,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var8 string
 					templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(v.st.cut.margin()).Resolve(ctx)
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1120, Col: 43}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1151, Col: 43}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 					if templ_7745c5c3_Err != nil {
@@ -1367,7 +1398,7 @@ func canvasMarkup(v *view) templ.Component {
 					var templ_7745c5c3_Var9 string
 					templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.SanitizeStyleAttributeValues(v.st.cut.box(t))
 					if templ_7745c5c3_Err != nil {
-						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1122, Col: 30}
+						return templ.Error{Err: templ_7745c5c3_Err, FileName: `canvas.templ`, Line: 1153, Col: 30}
 					}
 					_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 					if templ_7745c5c3_Err != nil {

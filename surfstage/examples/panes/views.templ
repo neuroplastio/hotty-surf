@@ -1,0 +1,32 @@
+package main
+
+import (
+	"strings"
+	"time"
+)
+
+// content is a pane: opaque, as a pane lies over others.
+templ content(p pane, now time.Time) {
+	<section class="flex flex-col gap-2 p-4 h-full" style="background:var(--card);color:var(--card-foreground);border:1px solid var(--border);border-radius:8px">
+		<header class="flex items-center gap-2">
+			<h2 class="font-medium">{ p.Title }</h2>
+			<span class="text-sm text-muted-foreground">{ now.Format(time.TimeOnly) }</span>
+		</header>
+		if !p.Live {
+			<p class="text-sm text-muted-foreground">{ p.Text }</p>
+		}
+	</section>
+}
+
+templ row(p pane, on bool) {
+	if on {
+		<div class="h-full px-4 py-1 text-sm font-medium">{ p.Title }</div>
+	} else {
+		<div class="h-full px-4 py-1 text-sm text-muted-foreground">{ p.Title }</div>
+	}
+}
+
+// screen is the cells as HTML, for a pose that shows none.
+templ screen(lines []string) {
+	<pre style="font-family:monospace;background:var(--card);color:var(--card-foreground)">{ strings.Join(lines, "\n") }</pre>
+}

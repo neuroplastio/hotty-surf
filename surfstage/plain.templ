@@ -1,0 +1,38 @@
+package surfstage
+
+import (
+	"neuroplast.io/hotty-surf/surfui"
+)
+
+// plainView is the scene as an ordinary surface (Stage.Surface).
+templ plainView(st *Stage) {
+	{{ p := st.plainScene(ctx) }}
+	if surfui.ModeOf(ctx) != surfui.ModeHotty {
+		<div { p.root(ctx)... }>
+			for _, v := range p.sc.Views {
+				if v.Source.View != nil {
+					<div { p.attrs(ctx, v)... }>
+						@v.Source.View
+					</div>
+				} else if label := v.label(); label != "" {
+					<div { p.attrs(ctx, v)... }>{ label }</div>
+				}
+			}
+		</div>
+	} else {
+		<div { p.root(ctx)... } style="position:relative;width:100vw;height:100vh;overflow:hidden">
+			for _, v := range p.sc.Views {
+				{{ r, clip := p.rect(v) }}
+				<div style={ box(clip) + ";overflow:hidden" }>
+					<div { p.attrs(ctx, v)... } style={ box(in(r, clip)) + p.fade(v) }>
+						if v.Source.View != nil {
+							<div style={ p.scaled(v, r) }>
+								@v.Source.View
+							</div>
+						}
+					</div>
+				</div>
+			}
+		</div>
+	}
+}

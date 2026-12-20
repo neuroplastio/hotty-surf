@@ -125,7 +125,7 @@ An icon-only button needs an accessible label so the character-cell fallback
 Install the CLI:
 
 ```sh
-go install neuroplast.io/hotty-surf/cmd/hotty-surf@v0.11.0
+go install neuroplast.io/hotty-surf/cmd/hotty-surf@v0.13.0
 ```
 
 Commands for apps whose `main` uses `surfapp.Run`:
@@ -185,7 +185,8 @@ All public packages use the `surf` prefix:
 | `surfui` | `neuroplast.io/hotty-surf/surfui` | UI foundation (`Variant`, `Size`, `Registry`, `Mode`, `KeyScope`, `KeyMap`, `SupportsKitty`) |
 | `surfui/util` | `neuroplast.io/hotty-surf/surfui/util` | Component-authoring helpers (`MergeAttrs`, `Popup`, `Group`, `Scope*`, `KittyImageSequence`) |
 | `surfui/<comp>` | `neuroplast.io/hotty-surf/surfui/<comp>` | 45 self-contained UI components (each with `Register`, `Props`, `View`, and `story`) |
-| `surfapp` | `neuroplast.io/hotty-surf/surfapp` | Standalone terminal / `js/wasm` runner (`surfapp.Run`) |
+| `surfapp` | `neuroplast.io/hotty-surf/surfapp` | Standalone terminal / `js/wasm` runner (`surfapp.Run`, `surfapp.RunStage`) |
+| `surfstage` | `neuroplast.io/hotty-surf/surfstage` | Scenes the host moves between under the hand, with terminal cells in them (`surfstage.New`, `surfapp.RunStage`) |
 | `surftui` | `neuroplast.io/hotty-surf/surftui` | Character-cell fallback renderer (`surftui.New`, `Screen`, `Cell`, `Attr`, `Role`) |
 | `surfdev` | `neuroplast.io/hotty-surf/surfdev` | Live reload: app-side hook (`Keep`, `Placed`, `Serve`) and `surfdev/reloader` |
 | `surftest` | `neuroplast.io/hotty-surf/surftest` | Test rig (`Start`, `Rig`, `Lint`) against hotty-go's test host |
@@ -198,12 +199,13 @@ All public packages use the `surf` prefix:
 - [docs/keyboard-model.md](docs/keyboard-model.md) — component keyboard defaults, `surf.Bind`/`surfkey`, and `surfui.KeyScope`
 - [docs/compiled.md](docs/compiled.md) — compiled components (`surf.Compile`) for large lists
 - [docs/pointers.md](docs/pointers.md) — drags by finger, `surf.Gesture`, `surf.Wheel`, and the `surfui/canvas` pan and zoom view
+- [docs/stages.md](docs/stages.md) — `surfstage`: swipes, dividers, sorting and an overview the host moves, and their fallback
 - [docs/coverage.md](docs/coverage.md) — Basecoat component coverage table
 - [surftui/SUBSET.md](surftui/SUBSET.md) — HTML/CSS subset drawn by `surftui.Screen`
 
 ## Status
 
-`v0.11.0` is the current release, on hotty 0.12. Below `1.0`, minor versions may break the API
+`v0.13.0` is the current release, on hotty 0.13. Below `1.0`, minor versions may break the API
 (`v0.7` replaces `v0.6`'s `.surf` templates with `templ` and the `surf*`
 package layout). Up to `v0.2.0` the module was
 `github.com/neuroplastio/hotty-surf`; from `v0.3.0` it is

@@ -909,3 +909,112 @@ On a host with the feature `feedback` (SPEC §9.11) the host moves what is dragg
 - `canvas.State.HostMoves`: whether the host moves what is dragged, for the app's own children of the world, which choose their data-release by it.
 - `bottomsheet/story.Register`, `board/story.Register`: their stories, each component's as canvas/story's is; the canvas's gains canvas/map, tiles and a pin dragged on the host.
 - `surf.Surface.Unchanged`: a handler that changed nothing a render would show says so, and the event goes unrendered; the canvas calls it for moves the host already shows (a pan, a pinch, a held wheel), so the program does not render once per step of a move it only commits at the end.
+
+## Stages, and ink that varies (hotty 0.13)
+
+- `surfstage.Stage`: a scene the host moves by itself; a type beside surf.Surface because it is many surfaces, a plan and the terminal's cells, kept in step by one owner.
+- `surfstage.New`: makes a stage from its name, its stylesheet and one function of the app's state, as surf.New takes a name, a view and a stylesheet.
+- `surfstage.Stage.Name`: a driver tells the stage from its other surfaces by name.
+- `surfstage.Stage.Attach`: where the commands go and what the host is, known only after detection; it answers whether the host has stages, which decides between the stage and Surface.
+- `surfstage.Stage.Resize`: a stage is placed by itself, not by the driver as a surface is, so the driver says how large the terminal is.
+- `surfstage.Stage.Event`: the host reports what the user took; the driver has the event decoded.
+- `surfstage.Stage.Key`: keys the program reads take actions too, and the driver learns whether one did, to quit or use it otherwise.
+- `surfstage.Stage.Reply`: a refused delta or plan is sent again, which only the stage can do.
+- `surfstage.Stage.Update`: state changed outside an action has to reach the screen, as surf.Surface.Update.
+- `surfstage.Stage.Pending`: the signal that Update has something to do, for a select loop, as surf.Surface.Pending.
+- `surfstage.Stage.Do`: the safe way for another goroutine to change the app's state, as surf.Surface.Do.
+- `surfstage.Stage.Close`: takes the stage's plan and its many surfaces off the host, whose names only the stage has.
+- `surfstage.Stage.Moves`: a host may stop moving stages while the app runs (a session taken to another terminal), and the driver goes on with Surface.
+- `surfstage.Stage.Surface`: the same app on a host without motion and in cells, so that the fallback is no second view the app writes.
+- `surfstage.Stage.Print`: cells that change between scenes (a shell's output), written in order with the stage's own commands.
+- `surfstage.Stage.OnNavigate`: what embeds the app hears the user go from place to place, for a history; nothing of it is on the wire.
+- `surfstage.Stage.OnVisit`: how the app goes to a place it is sent to, and whether it has it.
+- `surfstage.Stage.Visit`: the embedder's Back: it goes to a place and reports no navigation, so it adds no entry.
+- `surfstage.Navigation`: what OnNavigate hears, a struct so that it can grow.
+- `surfstage.Navigation.From`: the place left.
+- `surfstage.Navigation.To`: the place reached.
+- `surfstage.Navigation.Action`: the action that led there, so that an embedder can tell opening from stepping.
+- `surfstage.Frame`: what a scene is laid out in; given to the scene function, since it changes with the terminal.
+- `surfstage.Frame.Cols`: the stage's width in cells, for a Grid.
+- `surfstage.Frame.Rows`: the stage's height in cells, for a Grid.
+- `surfstage.Frame.W`: the width in CSS pixels, which rectangles are in.
+- `surfstage.Frame.H`: the height in CSS pixels.
+- `surfstage.Frame.Cell`: a cell's size, to place what lies beside cells.
+- `surfstage.Frame.Moves`: whether gestures move the stage, for a hint that names one.
+- `surfstage.Frame.Live`: whether a Grid shows live cells, for an app that shows something else without them.
+- `surfstage.Frame.Rect`: a rectangle of cells in pixels, which each app with a Grid would write.
+- `surfstage.Scene`: what shows at rest and what can be done there, returned whole so that nothing is left from the last.
+- `surfstage.Scene.embedded`: the Pose: a scene is one, so the function that makes the poses makes the scene.
+- `surfstage.Scene.Place`: names where the scene is, for navigation; only the app knows which scenes are places.
+- `surfstage.Scene.Ease`: how long the stage takes to settle; 0 a default.
+- `surfstage.Scene.Reveal`: the action of a pinch out, which belongs to the stage and to no view.
+- `surfstage.Scene.Keys`: actions only keys take, declared in Go beside the gestures'.
+- `surfstage.Pose`: an arrangement of views: one type for a scene and for where an action leads, so an action ends where it led.
+- `surfstage.Pose.Views`: the views, in drawing order.
+- `surfstage.Pose.Camera`: how World views are seen; the app's own variable, which the stage writes where the user took it.
+- `surfstage.Pose.Shift`: how far the views only one pose has travel: what makes a swipe bring a neighbour in rather than fade it.
+- `surfstage.Pose.Distance`: the travel that takes a drag all the way: a divider's is its real way to go.
+- `surfstage.Pose.Threshold`: the travel that commits; an app with a costly action asks for more.
+- `surfstage.View`: a rectangle of a stage and what it shows.
+- `surfstage.View.ID`: makes two poses' views one view that moves.
+- `surfstage.View.Source`: its content, by value, so that a view and its Source are written together.
+- `surfstage.View.Grid`: has it show the terminal's cells, with Source in their place where they can't show.
+- `surfstage.View.At`: where it is.
+- `surfstage.View.Clip`: cuts a view that scrolls or slides under a pane's edge.
+- `surfstage.View.Fade`: a view a pose dims; from 0 opaque, so the zero View shows.
+- `surfstage.View.World`: has the camera place it; the rest of a scene stays still over the map.
+- `surfstage.View.Scroll`: the views that scroll together, which the host scrolls itself.
+- `surfstage.View.Hit`: what the user can do on it; nil lets the pointer through.
+- `surfstage.Source`: content apart from where it is shown: several views and poses show one, which is sent once.
+- `surfstage.Source.Name`: tells one source from another between scenes, so that it is kept current with deltas.
+- `surfstage.Source.View`: its content, a templ view as any surface's.
+- `surfstage.Source.W`: the width it is laid out at, which differs from where it is shown in an overview.
+- `surfstage.Source.H`: the height it is laid out at.
+- `surfstage.Grid`: the terminal's own cells in a view, by cell, as a program draws them.
+- `surfstage.Grid.Name`: tells one grid from another between scenes.
+- `surfstage.Grid.Col`: its left cell.
+- `surfstage.Grid.Row`: its top cell.
+- `surfstage.Grid.Cols`: its width in cells.
+- `surfstage.Grid.Rows`: its height in cells.
+- `surfstage.Grid.Paint`: draws its cells; only the stage knows when they have to be drawn again.
+- `surfstage.Hit`: a field per gesture the host knows, nil for none, rather than names to match between a view and a table of routes.
+- `surfstage.Hit.Tap`: a click or a tap.
+- `surfstage.Hit.Left`: a swipe left, which follows the hand to its pose.
+- `surfstage.Hit.Right`: a swipe right.
+- `surfstage.Hit.Up`: a swipe up.
+- `surfstage.Hit.Down`: a swipe down.
+- `surfstage.Hit.Reorder`: a view picked up and dropped on another.
+- `surfstage.Hit.Resize`: a divider.
+- `surfstage.Hit.Tip`: views the host shows under the pointer without asking the program.
+- `surfstage.Action`: what the user does, the pose the host goes to before the program answers, and the state's change.
+- `surfstage.Action.Name`: names its route, in logs, tests and Navigation.Action.
+- `surfstage.Action.To`: where it leads, which the host shows under the hand; nil for an action that only changes state.
+- `surfstage.Action.Do`: changes the app's state; changing nothing declines, and the host eases back.
+- `surfstage.Action.Keys`: the same action without a pointer.
+- `surfstage.Action.Label`: what it says in cells, where a view with no content would be a button with no name.
+- `surfstage.Resize`: a divider has two ends under one gesture, which an Action's one To can't say.
+- `surfstage.Resize.Name`: names it, as Action.Name.
+- `surfstage.Resize.Less`: the pose at the end to the left or up.
+- `surfstage.Resize.More`: the pose at the end to the right or down.
+- `surfstage.Resize.Do`: sets the size by how far the divider went.
+- `surfstage.Taken`: what only the user's hand knows about an action.
+- `surfstage.Taken.Travel`: how far it went: a divider's new place.
+- `surfstage.Taken.Drop`: what the item was let go on.
+- `surfstage.Taken.Key`: which key it was, for an action with several.
+- `surfapp.RunStage`: Run for a stage, with its fallback and, in a page, the page's navigated and visit.
+- `surftest.StartStage`: the rig for a stage, on the SDK's test host, which holds after each action until it is answered.
+- `surftest.StageRig`: a running stage and what a test does to it.
+- `surftest.StageRig.Tap`: taps a view by its ID.
+- `surftest.StageRig.Drag`: a swipe, a divider's drag or a drop, by how far and onto what.
+- `surftest.StageRig.Reveal`: pinches out.
+- `surftest.StageRig.Camera`: has the user pan and zoom to a camera.
+- `surftest.StageRig.Key`: presses a key and says whether the stage took it.
+- `surftest.StageRig.Visit`: the page's Back.
+- `surftest.StageRig.Resize`: resizes the terminal.
+- `surftest.StageRig.Update`: shows state a test changed itself, as Rig.Update.
+- `surftest.StageRig.Text`: what the stage shows, view by view, for a test to compare.
+- `surftest.StageRig.Find`: an element of a source, by a selector.
+- `surftest.StageRig.Plan`: the plan as the host has it, for what Text doesn't say.
+- `surftest.NoCells`: a host with motion and without the cells feature, which shows a grid's source.
+- `surfui/canvas.Props.InkVaries`: the host's stroke as wide as the pen presses or as slow as the pointer moves (data-ink="variable").
+- `surfui/canvas.Point.Ink`: that width at each point, so that the app's own stroke replaces the host's without a change.

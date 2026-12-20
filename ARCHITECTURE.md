@@ -6,7 +6,7 @@ guides live in `docs/`, and API design rationale lives in `api/notes.md`.
 ## Module layout
 
 - **Public `surf*` packages**: `surf` (root), `surfkey`, `surfui` (`surfui/util`,
-  45 `surfui/<component>` packages), `surfapp`, `surftui`, `surfdev`
+  45 `surfui/<component>` packages), `surfapp`, `surfstage`, `surftui`, `surfdev`
   (`surfdev/reloader`), `surftest`, and the `surftea` and `surfmd` submodules.
 - **`internal/core/`**: runtime internals shared by `surf`, `surfkey`, and
   `surfui` — `rt`, `input`, `keybind`, `keycap`, `keydefault`, `cssclass`,
@@ -140,6 +140,15 @@ marks background elements pointer-inert until the modal closes.
   - `ctrl+c` and `ctrl+q` quit when unhandled by the surface.
   - Under `GOOS=js GOARCH=wasm`, speaks to `globalThis.hottySurf`
     (`surfapp/wasm.go`).
+- **`surfapp.RunStage`** does the same for a `surfstage.Stage`, and goes on
+  with its `Surface()` where the host moves no stages, or stops moving them.
+- **`surfstage`** is a driver of surfaces itself: each source of a scene is a
+  `surf.Surface` of its own, whose commands and the plan go out as one write
+  (`surfstage/stage.go`). The plan is built from the scene each time
+  (`surfstage/plan.go`) and sent when it differs from the last, answers an
+  action, or a source changed its size. While the user moves the camera a
+  changed plan waits, as a new plan ends the host's coast. `surfstage/plain.go`
+  draws the same scene on an ordinary surface.
 - **`surftest`**: drives a surface on hotty-go's test host, verifying after
   every action that the host's document matches the surface's tree and failing
   on any recorded fault.

@@ -23,6 +23,9 @@ func (s *Surface) wake() {
 	case s.pending <- struct{}{}:
 	default:
 	}
+	if s.woken != nil {
+		s.woken()
+	}
 }
 
 // document renders the whole document, and takes it as what the host has.

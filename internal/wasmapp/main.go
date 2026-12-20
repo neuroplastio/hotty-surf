@@ -9,8 +9,10 @@ import (
 	"os"
 
 	"github.com/a-h/templ"
+	"neuroplast.io/hotty-go"
 	"neuroplast.io/hotty-surf"
 	"neuroplast.io/hotty-surf/surfapp"
+	"neuroplast.io/hotty-surf/surfstage"
 	"neuroplast.io/hotty-surf/surfui"
 	"neuroplast.io/hotty-surf/surfui/button"
 	"neuroplast.io/hotty-surf/surfui/input"
@@ -34,8 +36,16 @@ func main() {
 		surf.Autofocus(ctx, "name")
 		return err
 	})
-	s := surf.New("wasmapp", view, surfui.Stylesheet())
-	if err := surfapp.Run(context.Background(), s); err != nil {
+	st := surfstage.New("wasmapp", surfui.Stylesheet(), func(f surfstage.Frame) surfstage.Scene {
+		return surfstage.Scene{Pose: surfstage.Pose{Views: []surfstage.View{{
+			ID: "form", Source: surfstage.Source{Name: "form", View: view}, At: hotty.Rect{W: f.W, H: f.H},
+		}}}}
+	})
+	run := func() error { return surfapp.Run(context.Background(), surf.New("wasmapp", view, surfui.Stylesheet())) }
+	if len(os.Args) > 1 && os.Args[1] == "stage" {
+		run = func() error { return surfapp.RunStage(context.Background(), st) }
+	}
+	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

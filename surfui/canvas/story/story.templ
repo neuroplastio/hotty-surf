@@ -6,7 +6,6 @@ import (
 	"context"
 	"math"
 	"strconv"
-	"strings"
 
 	"neuroplast.io/hotty-surf"
 	"neuroplast.io/hotty-surf/internal/book/story"
@@ -19,7 +18,7 @@ import (
 func Register(r *story.Registry) {
 	r.Add(story.Story{
 		ID:           "canvas/scribble",
-		Doc:          "A scribble pad: the left button, a pen or each finger draws; the wheel, a touchpad, two fingers and the middle button pan and zoom; 0 goes home",
+		Doc:          "A scribble pad: the left button, a pen or each finger draws, as wide as the pen presses or as slow as the pointer moves; the wheel, a touchpad, two fingers and the middle button pan and zoom; 0 goes home",
 		Consolidated: true,
 		View:         func() templ.Component { return scribble(&pad{}) },
 	})
@@ -47,30 +46,37 @@ type pad struct {
 type stroke struct {
 	id     string
 	pts    []float64
-	chunks []string
+	ink    []float64 // how wide it is at each point, as a part of its width
+	chunks []chunk
 	drawn  int // the points the chunks cover
 }
 
-// draw adds a chunk for the points no chunk covers yet.
+// A chunk is a path, and its width.
+type chunk struct{ d, width string }
+
+// inkWidth is a stroke's width where it is widest, in CSS pixels.
+const inkWidth = 4
+
+// draw adds chunks for the points no chunk covers yet, a new one where the
+// width changed by a quarter pixel: a path has one width.
 func (s *stroke) draw() {
 	n := len(s.pts) / 2
 	if n <= s.drawn {
 		return
 	}
+	at := func(i int) string { return num(s.pts[2*i]) + " " + num(s.pts[2*i+1]) }
+	width := func(i int) string { return strconv.FormatFloat(math.Round(s.ink[i]*inkWidth*4)/4, 'f', -1, 64) }
 	from := max(0, s.drawn-1)
-	var b strings.Builder
-	for i := from; i < n; i++ {
-		if i == from {
-			b.WriteString("M")
-		} else {
-			b.WriteString(" L")
+	if n == 1 {
+		s.chunks = append(s.chunks, chunk{"M" + at(0) + " l0 0", width(0)})
+	}
+	for i := from + 1; i < n; {
+		c := chunk{"M" + at(i-1), width(i)}
+		for ; i < n && width(i) == c.width; i++ {
+			c.d += " L" + at(i)
 		}
-		b.WriteString(num(s.pts[2*i]) + " " + num(s.pts[2*i+1]))
+		s.chunks = append(s.chunks, c)
 	}
-	if n-from == 1 {
-		b.WriteString(" l0 0")
-	}
-	s.chunks = append(s.chunks, b.String())
 	s.drawn = n
 }
 
@@ -93,10 +99,10 @@ func (p *pad) tool(d canvas.Drag) {
 		return
 	}
 	for _, q := range d.Points {
-		s.pts = append(s.pts, q.X, q.Y)
+		s.pts, s.ink = append(s.pts, q.X, q.Y), append(s.ink, q.Ink)
 	}
 	if len(d.Points) == 0 {
-		s.pts = append(s.pts, d.X, d.Y)
+		s.pts, s.ink = append(s.pts, d.X, d.Y), append(s.ink, 1)
 	}
 	s.draw()
 	if d.End {
@@ -141,11 +147,11 @@ templ scribble(p *pad) {
 			@zoomBar(&p.view)
 		</div>
 		<div class="h-64 overflow-hidden">
-			@canvas.View(&p.view, canvas.Props{ID: "pad", Hand: p.hand, Precise: true, Ink: "2px var(--foreground)", OnDrag: p.tool}) {
+			@canvas.View(&p.view, canvas.Props{ID: "pad", Hand: p.hand, Precise: true, Ink: strconv.Itoa(inkWidth) + "px var(--foreground)", InkVaries: true, OnDrag: p.tool}) {
 				<svg class="absolute overflow-visible" width="1" height="1">
 					for _, s := range p.strokes {
 						for i, c := range s.chunks {
-							<path id={ s.id + "-" + strconv.Itoa(i) } d={ c } fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+							<path id={ s.id + "-" + strconv.Itoa(i) } d={ c.d } fill="none" stroke="currentColor" stroke-width={ c.width } stroke-linecap="round" stroke-linejoin="round"></path>
 						}
 					}
 				</svg>

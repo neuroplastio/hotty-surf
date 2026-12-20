@@ -40,6 +40,10 @@ var Peek struct {
 	// KeepFaults makes the surface keep its faults for Faults, as a rig
 	// does (surftest's Start). A surface keeps none otherwise.
 	KeepFaults func(s any)
+	// Woken has fn hear each time Pending is woken, from whatever goroutine
+	// wakes it: a stage (surfstage) updates the surfaces it shows itself.
+	// It is set before the surface first renders.
+	Woken func(s any, fn func())
 	// Unpaced says the surface is placed without pace=1, so the host
 	// moves nothing itself (Frame.Feedback is false): surfapp's
 	// SURF_PACE=0. A surface is taken as paced otherwise.

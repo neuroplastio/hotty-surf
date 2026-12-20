@@ -21,8 +21,8 @@ Its design is gov NEIO-15 as rewritten for v0.7 (`v0.7.0` is tagged; v0.6's
   in code.
 - **Naming.** The project is `hotty-surf`, the CLI is `hotty-surf`
   (`cmd/hotty-surf`), and every public Go package carries the `surf` prefix
-  (`surf`, `surfkey`, `surfui`, `surfapp`, `surftui`, `surfdev`, `surftest`,
-  `surftea`, `surfmd`). Nothing is a bare `surf` binary.
+  (`surf`, `surfkey`, `surfui`, `surfapp`, `surfstage`, `surftui`, `surfdev`,
+  `surftest`, `surftea`, `surfmd`). Nothing is a bare `surf` binary.
 - **Density is Compact by default.**
 - **No SPEC change comes from here.** Protocol limits are written as proposals
   for hotty's spec, never worked around in the framework.
@@ -57,10 +57,11 @@ Its design is gov NEIO-15 as rewritten for v0.7 (`v0.7.0` is tagged; v0.6's
   - `surfui`: UI foundation (`Registry`, `Variant`, `Size`, `Mode`, `KeyScope`)
   - `surfui/util`: component-authoring helpers (`MergeAttrs`, `Popup`, `Group`, `Scope*`, `KittyImageSequence`)
   - `surfui/<component>`: 45 self-contained components, each with a `story/` subpackage
-  - `surfapp`: standalone terminal / `js/wasm` runner (`surfapp.Run`)
+  - `surfapp`: standalone terminal / `js/wasm` runner (`surfapp.Run`, `surfapp.RunStage`)
+  - `surfstage`: scenes a host with motion moves between (hotty 0.13)
   - `surftui`: character-cell fallback renderer (`surftui.Screen`)
   - `surfdev` and `surfdev/reloader`: live reload (child hook and parent reloader)
-  - `surftest`: test rig (`Start`, `Rig`, `Lint`)
+  - `surftest`: test rig (`Start`, `Rig`, `StartStage`, `StageRig`, `Lint`)
   - `surftea` *(separate module)*: Bubble Tea host adapter
   - `surfmd` *(separate module)*: Markdown as kit-styled markup, on goldmark
 - **`internal/`** (3 domains):

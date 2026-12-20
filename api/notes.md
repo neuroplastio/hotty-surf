@@ -2295,3 +2295,21 @@ canvas renders again when a caps change turns the feature on or off.
   the canvas, so they reach it over the app's own draggable children.
   0.11's SVG under the children is a div: the children are the world's,
   placed in its units, and an app that draws SVG brings its own.
+
+## Stages, and ink that varies (hotty 0.13)
+
+surfstage is one scene function. The app never sees a plan, a revision, a
+route or an acknowledgement: the stage builds the plan from the scene, names
+the routes by their actions, and tells the host it is where it went only when
+the new scene is the pose the action led to.
+
+- A source is a picture of its document, as the protocol has it: the
+  pointer and the keys are the stage's, so a field isn't typed into on one.
+- A changed scene waits 250ms after the last camera report, since a new plan
+  ends the host's coast; an action's answer never waits.
+- Navigation is a hook of the embedder's, off the wire.
+- The fallback is drawn from the same scene, its gestures taking effect as
+  they end.
+- canvas: a Sensitivity the app sets now scrolls a 0.13 host's canvas too
+  (data-pan-gain), where the host ignored it. Left out, the host still pans
+  1:1, though the default elsewhere is 2. A host's pinch stays 1:1.
