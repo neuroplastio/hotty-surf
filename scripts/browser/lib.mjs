@@ -15,14 +15,15 @@ export async function until(cond, what, ms = 15000) {
 }
 
 // surface is the frame of the hotty surface (xterm-addon-hotty draws each
-// in an iframe) whose text holds text, once it does.
+// in an iframe) whose text holds text. The addon lays out a document in a
+// hidden frame before showing it. Wait for the placement before interacting.
 export async function surface(page, text, ms = 30000) {
   let found = null;
   await until(async () => {
     for (const f of page.frames()) {
       if (f === page.mainFrame()) continue;
       const body = await f.evaluate(() => document.body?.innerText ?? "").catch(() => "");
-      if (body.includes(text)) {
+      if (body.includes(text) && await (await f.frameElement()).isVisible()) {
         found = f;
         return true;
       }
